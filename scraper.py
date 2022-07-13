@@ -2,6 +2,7 @@ from bs4 import BeautifulSoup
 import urllib.request
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Color
+from googlesearch import search
 
 # Helper function to expedite writing headers to excel sheet
 #	sheet:		Sheet to write to
@@ -35,7 +36,10 @@ if __name__ == '__main__':
 		'Date Scraped',
 		'First Name',
 		'Last Name',
+		'Company Name',
 		'Service Type',
+		'City',
+		'State',
 		'Phone Number',
 		'Email Address'
 	]
