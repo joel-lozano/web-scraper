@@ -3,29 +3,56 @@ import requests
 from bs4 import BeautifulSoup
 from openpyxl.styles import Font, PatternFill, Color
 
-# Helper function to expedite writing headers to excel sheet
-#	sheet:		Sheet to write to
-# 	headers: 	Array of strings to write
-def write_headers(sheet, headers):
-	for x in range(len(headers)):
+# Search for a query online using BingSearch API
+#	subscription_key:	Obtained from Microsoft Azure BingSearch service
+#	query:				Search query
+def bing_web_search(subscription_key, query):
+	search_url = 'https://api.bing.microsoft.com/v7.0/search'
+	h = {'Ocp-Apim-Subscription-Key': subscription_key}
+	p = {
+		'q': query,
+		'textDecorations': True,
+		'textFormat': 'HTML'
+	}
+
+	response = requests.get(search_url, headers=h, params=p)
+	response.raise_for_status()
+	return response.json()
+
+# Automatically write row to Excel sheet
+#	sheet:				Sheet to write to
+# 	content: 			Array of strings to write
+#	headers:			Flag adding extra formatting for headers
+def write_row(sheet, content, header_row=False):
+	for x in range(len(content)):
 		cell = sheet.cell(row = 1, column = x + 1)
-		cell.value = headers[x]
-		cell.font = Font(bold=True)
-		cell.fill = PatternFill(patternType='solid',
-								fgColor=Color(rgb='808080'))
+		cell.value = content[x]
+		if header_row:
+			cell.font = Font(bold=True)
+			cell.fill = PatternFill(patternType='solid',
+									fgColor=Color(rgb='808080'))
 
-if __name__ == '__main__':
+# Adjust column width according to longest element
+#	sheet:				Sheet to write to
+def resize_columns(sheet):
+	dims = {}
+	for row in sheet.rows:
+		for cell in row:
+			if cell.value:
+				dims[cell.column_letter] = max(
+                    	dims.get(cell.column_letter, 0),
+                		len(str(cell.value))
+					)
 
-	url = ("https://google.com")
+	for column, value in dims.items():
+		sheet.column_dimensions[column].width = value + 2
 
-	page = requests.get(url)
-	soup = BeautifulSoup(page.text, 'html.parser')
+if __name__ == "__main__":
 
-	# Create excel workbook
-	wb = openpyxl.Workbook()
-	ws = wb.active
+	print('hi')
+	exit()
 
-	# Write header row
+	bing_sub_key = '01f95d0d6cc2463c81afbff36bc09c24'
 	column_headers = [
 		'Company Name',
 		'Phone Number',
@@ -36,19 +63,26 @@ if __name__ == '__main__':
 		'Date Scraped'
 	]
 
-	write_headers(ws, column_headers)
+	# Create excel workbook
+	wb = openpyxl.Workbook()
+	ws = wb.active
 
-	# Adjust column width according to longest element
-	dims = {}
-	for row in ws.rows:
-		for cell in row:
-			if cell.value:
-				dims[cell.column_letter] = max(
-					(dims.get(cell.column_letter, 0),
-					len(str(cell.value))))
+	write_row(ws, column_headers, True)
 
-	for column, value in dims.items():
-		ws.column_dimensions[column].width = value + 2
+	# Search on Bing
+	search_results = bing_web_search(
+		bing_sub_key, 'wix.com + "concrete contractor"'
+	)
+
+	response = requests.get('https://google.com')
+
+	# Create BeautifulSoup object for each search result
+	for current_page in search_results['webPages']['value']:
+		url = current_page['url']
+		sp_webpage = requests.get(url)
+		soup = BeautifulSoup(sp_webpage.text, 'html.parser')
+
+	resize_columns(ws)
 
 	try:
 		wb.save('/mnt/e/fancy/Desktop/scrape results.xlsx')
