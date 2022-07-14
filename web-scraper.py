@@ -19,7 +19,7 @@ def bing_web_search(subscription_key, query):
 	response.raise_for_status()
 	return response.json()
 
-# Automatically write row to Excel sheet
+# Write row to Excel sheet
 #	sheet:				Sheet to write to
 # 	content: 			Array of strings to write
 #	headers:			Flag adding extra formatting for headers
