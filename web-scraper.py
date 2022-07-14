@@ -1,4 +1,3 @@
-from ctypes import resize
 import openpyxl
 import requests
 from bs4 import BeautifulSoup
@@ -20,31 +19,33 @@ def bing_web_search(subscription_key, query):
 	response.raise_for_status()
 	return response.json()
 
-# Write and automatically format Excel sheet headers
+# Automatically write row to Excel sheet
 #	sheet:				Sheet to write to
-# 	headers: 			Array of strings to write
-def write_headers(sheet, headers):
-	for x in range(len(headers)):
+# 	content: 			Array of strings to write
+#	headers:			Flag adding extra formatting for headers
+def write_row(sheet, content, header_row=False):
+	for x in range(len(content)):
 		cell = sheet.cell(row = 1, column = x + 1)
-		cell.value = headers[x]
-		cell.font = Font(bold=True)
-		cell.fill = PatternFill(patternType='solid',
-								fgColor=Color(rgb='808080'))
+		cell.value = content[x]
+		if header_row:
+			cell.font = Font(bold=True)
+			cell.fill = PatternFill(patternType='solid',
+									fgColor=Color(rgb='808080'))
 
 # Adjust column width according to longest element
 #	sheet:				Sheet to write to
 def resize_columns(sheet):
 	dims = {}
-	for row in ws.rows:
+	for row in sheet.rows:
 		for cell in row:
 			if cell.value:
 				dims[cell.column_letter] = max(
-                    	(dims.get(cell.column_letter, 0),
-                		len(str(cell.value)))
+                    	dims.get(cell.column_letter, 0),
+                		len(str(cell.value))
 					)
 
 	for column, value in dims.items():
-		ws.column_dimensions[column].width = value + 2
+		sheet.column_dimensions[column].width = value + 2
 
 if __name__ == '__main__':
 
@@ -63,15 +64,18 @@ if __name__ == '__main__':
 	wb = openpyxl.Workbook()
 	ws = wb.active
 
-	write_headers(ws, column_headers)
+	write_row(ws, column_headers, True)
 
 	# Search on Bing
 	search_results = bing_web_search(
-		bing_sub_key,
-		query='wix.com + "concrete contractor"'
+		bing_sub_key, 'wix.com + "concrete contractor"'
 	)
 
-	print(search_results)
+	# Create BeautifulSoup object for each search result
+	for current_page in search_results['webPages']['value']:
+		url = current_page['url']
+		sp_webpage = requests.get(url)
+		soup = BeautifulSoup(sp_webpage.text, 'html.parser')
 
 	resize_columns(ws)
 
