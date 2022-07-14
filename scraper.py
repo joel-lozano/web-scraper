@@ -1,8 +1,7 @@
-from bs4 import BeautifulSoup
-import urllib.request
 import openpyxl
+import requests
+from bs4 import BeautifulSoup
 from openpyxl.styles import Font, PatternFill, Color
-from googlesearch import search
 
 # Helper function to expedite writing headers to excel sheet
 #	sheet:		Sheet to write to
@@ -17,15 +16,10 @@ def write_headers(sheet, headers):
 
 if __name__ == '__main__':
 
-	# Fetch html from url and create BeautifulSoup object
-	# user_agent = 'Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.9.0.7) Gecko/2009021910 Firefox/3.0.7'
-	url = 'https://stackoverflow.com/questions/42339876/error-unicodedecodeerror-utf-8-codec-cant-decode-byte-0xff-in-position-0-in'
-	# headers = {'User-Agent':user_agent}
-	# request = urllib.request.Request(url, None, headers)
+	url = ("https://google.com")
 
-	page = urllib.request.urlopen(url)
-	html = page.read().decode('utf-8')
-	soup = BeautifulSoup(html, 'html.parser')
+	page = requests.get(url)
+	soup = BeautifulSoup(page.text, 'html.parser')
 
 	# Create excel workbook
 	wb = openpyxl.Workbook()
@@ -33,15 +27,13 @@ if __name__ == '__main__':
 
 	# Write header row
 	column_headers = [
-		'Date Scraped',
-		'First Name',
-		'Last Name',
 		'Company Name',
-		'Service Type',
-		'City',
-		'State',
 		'Phone Number',
-		'Email Address'
+		'Email Address',
+		'State',
+		'Service Type',
+		'Priority',
+		'Date Scraped'
 	]
 
 	write_headers(ws, column_headers)
