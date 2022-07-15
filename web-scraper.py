@@ -31,6 +31,7 @@ def write_row(sheet, content, header_row=False):
 		for cell in row:
 			if cell.value:
 				dest_row += 1
+				break
 
 	for x in range(len(content)):
 		cell = sheet.cell(row = dest_row, column = x + 1)
@@ -67,23 +68,29 @@ if __name__ == '__main__':
 		'Priority',
 		'Date Scraped'
 	]
+	search_terms = [
+		'fireplace', 'masonry', 'insulation', 'moving & hauling',
+		'pest control', 'roofing', 'gutters', 'solar',
+		'testing, abatement & recovery service'
+	]
 
 	# Create excel workbook
 	wb = openpyxl.Workbook()
 	ws = wb.active
 
 	write_row(ws, column_headers, True)
+	write_row(ws, ['biggy', 'biggy'])
 
-	# Search on Bing
-	search_results = bing_web_search(
-		bing_sub_key, 'wix.com + "concrete contractor"'
-	)
+	# # Search on Bing
+	# search_results = bing_web_search(
+	# 	bing_sub_key, 'wix.com + "concrete contractor"'
+	# )
 
-	# Create BeautifulSoup object for each search result
-	for current_page in search_results['webPages']['value']:
-		url = current_page['url']
-		sp_webpage = requests.get(url)
-		soup = BeautifulSoup(sp_webpage.text, 'html.parser')
+	# # Create BeautifulSoup object for each search result
+	# for current_page in search_results['webPages']['value']:
+	# 	url = current_page['url']
+	# 	sp_webpage = requests.get(url)
+	# 	soup = BeautifulSoup(sp_webpage.text, 'html.parser')
 
 	resize_columns(ws)
 
