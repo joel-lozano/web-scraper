@@ -24,8 +24,16 @@ def bing_web_search(subscription_key, query):
 # 	content: 			Array of strings to write
 #	headers:			Flag adding extra formatting for headers
 def write_row(sheet, content, header_row=False):
+	# Find
+	dest_row = 1
+
+	for row in sheet.rows:
+		for cell in row:
+			if cell.value:
+				dest_row += 1
+
 	for x in range(len(content)):
-		cell = sheet.cell(row = 1, column = x + 1)
+		cell = sheet.cell(row = dest_row, column = x + 1)
 		cell.value = content[x]
 		if header_row:
 			cell.font = Font(bold=True)
