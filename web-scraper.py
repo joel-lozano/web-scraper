@@ -19,19 +19,16 @@ def bing_web_search(subscription_key, query):
 	response.raise_for_status()
 	return response.json()
 
-# Write row to Excel sheet
-#	sheet:				Sheet to write to
+# Write row to Excel sheet - new rows inserted at top of sheet
+#	sheet:				Excel sheet to write to
 # 	content: 			Array of strings to write
 #	headers:			Flag adding extra formatting for headers
 def write_row(sheet, content, header_row=False):
-	# Find
 	dest_row = 1
 
-	for row in sheet.rows:
-		for cell in row:
-			if cell.value:
-				dest_row += 1
-				break
+	if not header_row:
+		sheet.insert_rows(2)
+		dest_row = 2
 
 	for x in range(len(content)):
 		cell = sheet.cell(row = dest_row, column = x + 1)
@@ -42,7 +39,7 @@ def write_row(sheet, content, header_row=False):
 									fgColor=Color(rgb='808080'))
 
 # Adjust column width according to longest element
-#	sheet:				Sheet to write to
+#	sheet:				Excel sheet to write to
 def resize_columns(sheet):
 	dims = {}
 	for row in sheet.rows:
@@ -65,12 +62,17 @@ if __name__ == '__main__':
 		'Email Address',
 		'State',
 		'Service Type',
-		'Priority',
 		'Date Scraped'
 	]
 	search_terms = [
-		'fireplace', 'masonry', 'insulation', 'moving & hauling',
-		'pest control', 'roofing', 'gutters', 'solar',
+		'fireplace',
+		'masonry',
+		'insulation',
+		'moving & hauling',
+		'pest control',
+		'roofing',
+		'gutters',
+		'solar',
 		'testing, abatement & recovery service'
 	]
 
@@ -79,7 +81,6 @@ if __name__ == '__main__':
 	ws = wb.active
 
 	write_row(ws, column_headers, True)
-	write_row(ws, ['biggy', 'biggy'])
 
 	# # Search on Bing
 	# search_results = bing_web_search(
