@@ -68,30 +68,43 @@ if __name__ == '__main__':
 		'fireplace',
 		'masonry',
 		'insulation',
-		'moving & hauling',
+		'moving hauling',
 		'pest control',
 		'roofing',
-		'gutters',
+		'gutter',
 		'solar',
-		'testing, abatement & recovery service'
+		'testing abatement'
 	]
 
 	# Create excel workbook
 	wb = openpyxl.Workbook()
 	ws = wb.active
 
+	# Write headers
 	write_row(ws, column_headers, True)
 
-	# # Search on Bing
-	# search_results = bing_web_search(
-	# 	bing_sub_key, 'wix.com + "concrete contractor"'
-	# )
+	# Search on Bing
+	for term in search_terms:
+		search_query = 'wix.com + "' + term
 
-	# # Create BeautifulSoup object for each search result
-	# for current_page in search_results['webPages']['value']:
-	# 	url = current_page['url']
-	# 	sp_webpage = requests.get(url)
-	# 	soup = BeautifulSoup(sp_webpage.text, 'html.parser')
+		if term == 'moving hauling':
+			search_query += ' company"'
+
+		elif term == 'testing abatement':
+			search_query += '"'
+
+		else:
+			search_query += ' contractor"'
+
+		search_results = bing_web_search(
+			bing_sub_key, search_query
+		)
+
+		# Create BeautifulSoup object for each search result
+		for current_page in search_results['webPages']['value']:
+			url = current_page['url']
+			sp_webpage = requests.get(url)
+			soup = BeautifulSoup(sp_webpage.text, 'html.parser')
 
 	resize_columns(ws)
 
