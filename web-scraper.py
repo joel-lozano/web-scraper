@@ -4,15 +4,18 @@ import requests
 from bs4 import BeautifulSoup
 from openpyxl.styles import Font, PatternFill, Color
 
-def bing_web_search(subscription_key, query):
+def bing_web_search(sub_key, query):
 	"""
-	Search for a query online using BingSearch API
-		subscription_key:	Obtained from Microsoft Azure BingSearch service
-		query:				Search query
+	Search for a query online using BingSearch API.
+
+	Parameters:
+		sub_key (string): Obtained from Microsoft Azure BingSearch service.
+		query (string): Requested search term.
+
 	"""
 
 	search_url = 'https://api.bing.microsoft.com/v7.0/search'
-	h = {'Ocp-Apim-Subscription-Key': subscription_key}
+	h = {'Ocp-Apim-Subscription-Key': sub_key}
 	p = {
 		'q': query,
 		'textDecorations': True,
@@ -25,9 +28,13 @@ def bing_web_search(subscription_key, query):
 
 def scrape(text):
 	"""
-	Search webpage for company name, phone number, email address, and zip code
+	Search webpage for company name, phone number, email address, and zip code.
 
-		text:				Webpage text obtained from BeautifulSoup object
+	Parameters:
+		text (string): Webpage text obtained from BeautifulSoup object.
+
+	Returns:
+		list: List of strings found in above order.
 	"""
 
 	m = re.search(r'^Contracting|Remodeling|Renovation|Company|LLC|Corp|Inc|INC')
@@ -36,33 +43,38 @@ def scrape(text):
 
 	return None
 
-def write_row(sheet, content, header_row=False):
+def write_row(sheet, content, headers=False):
 	"""
-	Write row to Excel sheet - new rows inserted at top of sheet
-		sheet:				Excel sheet to write to
-		content: 			Array of strings to write
-		headers:			Flag adding extra formatting for headers
+	Write row to Excel sheet - new rows inserted at top of sheet.
+
+	Parameters:
+		sheet (Worksheet): Excel sheet to write to.
+		content (list): List of strings to write.
+		headers (Boolean): Flag adding extra formatting for headers.
 	"""
 
 	dest_row = 1
 
-	if not header_row:
+	if not headers:
 		sheet.insert_rows(2)
 		dest_row = 2
 
 	for x in range(len(content)):
 		cell = sheet.cell(row = dest_row, column = x + 1)
 		cell.value = content[x]
-		if header_row:
+		if headers:
 			cell.font = Font(bold=True)
 			cell.fill = PatternFill(patternType='solid',
 									fgColor=Color(rgb='808080'))
 
-"""
-Adjust column width according to longest element
-	sheet:				Excel sheet to write to
-"""
 def resize_columns(sheet):
+	"""
+	Adjust column width according to longest element.
+
+	Parameters:
+		sheet (Worksheet): Excel sheet to adjust.
+	"""
+
 	dims = {}
 	for row in sheet.rows:
 		for cell in row:
