@@ -1,12 +1,13 @@
 import re
 import openpyxl
 import requests
+from datetime import date
 from bs4 import BeautifulSoup
 from openpyxl.styles import Font, PatternFill, Color
 
 def bing_web_search(sub_key, query):
 	"""
-	Search for a query online using BingSearch API.
+	Searches for a query online using BingSearch API.
 
 	Parameters:
 		sub_key (string): Obtained from Microsoft Azure BingSearch service.
@@ -26,31 +27,86 @@ def bing_web_search(sub_key, query):
 	response.raise_for_status()
 	return response.json()
 
-def scrape(text):
+def scrape(soup):
 	"""
-	Search webpage for company name, phone number, email address, and zip code.
+	Searches webpage for relevant data.
+
+	Finds company name, phone number, email address, and zip code.
 
 	Parameters:
-		text (string): Webpage text obtained from BeautifulSoup object.
+		soup (BeautifulSoup): HTML parser.
 
 	Returns:
-		list: List of strings found in above order.
+		results: List of strings found in above order.
+
 	"""
 
-	m = re.search(r'^Contracting|Remodeling|Renovation|Company|LLC|Corp|Inc|INC')
+	text = soup.get_text()
+	results = []
 
-	# TODO: Add service types to above regex
+	company_name = re.search(
+		r'[^\n]*(Contractors|Contracting|Remodeling|Renovation|Company|LLC|Corp|Inc)(?!\w)',
+		text, flags=re.IGNORECASE)
 
-	return None
+	results = append_match(company_name, results)
+
+	phone_number = re.search(
+		r'\(?\s*\d{3}\s*\)?(\s|-)*\d{3}(\s|-)*\d{4}', text)
+
+	results = append_match(phone_number, results)
+
+	email_address = re.search(
+		r'\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+',
+		text, flags=re.IGNORECASE)
+
+	results = append_match(email_address, results)
+
+	zip_code = re.search(
+		r'(?:^|\D)(\d{5})(?!\d)', text)
+
+	results = append_match(zip_code, results, True)
+
+	return results
+
+def append_match(match, list, zip=False):
+	"""
+	Helper function to reduce code repetition.
+
+	Checks if a re.Match object exists. If so, appends to provided list.
+	If not, appends empty string to list -- these cells should be empty in
+	the resulting Excel sheet. If the match being searched for is a zip code,
+	removes extra first character if present (due to limitation of regex).
+
+	Parameters:
+		match (Match): Result of re.search()
+		list (List): List to add matches to.
+		zip (bool): Flag indicating if searching for zip code.
+
+	Returns:
+		list (List): Modified list.
+	"""
+	if match:
+		match_string = match.group(0)
+
+		if zip:
+			if not match_string.isdigit():
+				match_string = match_string[1:]
+
+		list.append(match_string)
+
+	else:
+		list.append('')
+
+	return list
 
 def write_row(sheet, content, headers=False):
 	"""
-	Write row to Excel sheet - new rows inserted at top of sheet.
+	Writes new row to top of Excel sheet.
 
 	Parameters:
 		sheet (Worksheet): Excel sheet to write to.
-		content (list): List of strings to write.
-		headers (Boolean): Flag adding extra formatting for headers.
+		content (List): List of strings to write.
+		headers (bool): Flag adding extra formatting for headers.
 	"""
 
 	dest_row = 1
@@ -69,7 +125,7 @@ def write_row(sheet, content, headers=False):
 
 def resize_columns(sheet):
 	"""
-	Adjust column width according to longest element.
+	Adjusts column width according to longest element.
 
 	Parameters:
 		sheet (Worksheet): Excel sheet to adjust.
@@ -85,7 +141,7 @@ def resize_columns(sheet):
 					)
 
 	for column, value in dims.items():
-		sheet.column_dimensions[column].width = value + 2
+		sheet.column_dimensions[column].width = value + 1
 
 if __name__ == '__main__':
 
@@ -116,6 +172,9 @@ if __name__ == '__main__':
 
 	# Search on Bing -- queries are customized for optimal results
 	for term in search_terms:
+		search_results = None
+		webpage = None
+
 		search_query = 'wix.com + "' + term
 
 		if term == 'moving hauling':
@@ -127,15 +186,31 @@ if __name__ == '__main__':
 		else:
 			search_query += ' contractor"'
 
-		search_results = bing_web_search(bing_sub_key, search_query)
+		# try:
+		# 	search_results = bing_web_search(bing_sub_key, search_query)
+
+		# except:
+		# 	print('Error: bing_web_search() failed')
 
 		# for current_page in search_results['webPages']['value'][:2]:
 		# 	webpage = requests.get(current_page['url'])
 		# 	scrape(BeautifulSoup((webpage.text), 'html.parser'))
 
-		url = search_results['webPages']['value'][3]['url']
-		webpage = requests.get(url)
-		scrape(BeautifulSoup((webpage.text), 'html.parser').get_text())
+		url = 'https://www.smithconcretecontractors.com/'
+
+		try:
+			webpage = requests.get(url)
+
+		except:
+			print('Error: requests.get() on search result failed')
+
+		scrape_results = scrape(BeautifulSoup((webpage.text), 'html.parser'))
+
+		# Add service type and scrape date to results and write to Excel sheet
+		scrape_results.append(term.capitalize())
+		scrape_results.append(date.today())
+
+		write_row(ws, scrape_results)
 
 		break
 
