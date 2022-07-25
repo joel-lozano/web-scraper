@@ -1,4 +1,5 @@
 import re
+import time
 import openpyxl
 import requests
 from datetime import date
@@ -31,7 +32,10 @@ def scrape(soup):
 	"""
 	Searches webpage for relevant data.
 
-	Finds company name, phone number, email address, and zip code.
+	Uses regex to find company name, phone number, email address, and zip code.
+	Company name is found using a list of common words associated with the names
+	of businesses. If a match is not found with this approach, grabs the first
+	line with any text.
 
 	Parameters:
 		soup (BeautifulSoup): HTML parser.
@@ -44,14 +48,19 @@ def scrape(soup):
 	text = soup.get_text()
 	results = []
 
+	# TODO: Add company name words from search terms
+
 	company_name = re.search(
 		r'[^\n]*(Contractors|Contracting|Remodeling|Renovation|Company|LLC|Corp|Inc)(?!\w)',
 		text, flags=re.IGNORECASE)
 
+	if not company_name:
+		company_name = re.search(r'^.+$', text)
+
 	results = append_match(company_name, results)
 
 	phone_number = re.search(
-		r'\(?\s*\d{3}\s*\)?(\s|-)*\d{3}(\s|-)*\d{4}', text)
+		r'(\(\s*)?\d{3}\s*\)?(\s|-)*\d{3}(\s|-)*\d{4}', text)
 
 	results = append_match(phone_number, results)
 
@@ -186,25 +195,12 @@ if __name__ == '__main__':
 		else:
 			search_query += ' contractor"'
 
-		# try:
-		# 	search_results = bing_web_search(bing_sub_key, search_query)
+		search_results = bing_web_search(bing_sub_key, search_query)
+		time.sleep(1)
 
-		# except:
-		# 	print('Error: bing_web_search() failed')
-
-		# for current_page in search_results['webPages']['value'][:2]:
-		# 	webpage = requests.get(current_page['url'])
-		# 	scrape(BeautifulSoup((webpage.text), 'html.parser'))
-
-		url = 'https://www.smithconcretecontractors.com/'
-
-		try:
-			webpage = requests.get(url)
-
-		except:
-			print('Error: requests.get() on search result failed')
-
-		scrape_results = scrape(BeautifulSoup((webpage.text), 'html.parser'))
+		for current_page in search_results['webPages']['value'][:3]:
+			webpage = requests.get(current_page['url'])
+			scrape_results = scrape(BeautifulSoup((webpage.text), 'html.parser'))
 
 		# Add service type and scrape date to results and write to Excel sheet
 		scrape_results.append(term.capitalize())
