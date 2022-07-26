@@ -28,17 +28,19 @@ def bing_web_search(sub_key, query):
 	response.raise_for_status()
 	return response.json()
 
-def scrape(soup):
+def scrape(soup, search_term):
 	"""
 	Searches webpage for relevant data.
 
 	Uses regex to find company name, phone number, email address, and zip code.
 	Company name is found using a list of common words associated with the names
-	of businesses. If a match is not found with this approach, grabs the first
-	line with any text.
+	of businesses. If a match is not found with this approach, searches for lines
+	terminating with the search term used to find the webpage. If a match is still
+	not found, grabs the first line with any text.
 
 	Parameters:
 		soup (BeautifulSoup): HTML parser.
+		search_term (string): Search term used to find webpage on Bing.
 
 	Returns:
 		results: List of strings found in above order.
@@ -48,30 +50,50 @@ def scrape(soup):
 	text = soup.get_text()
 	results = []
 
-	# TODO: Add company name words from search terms
+	company_words = [
+		# 'Contractors',
+		# 'Contracting',
+		# 'Remodeling',
+		# 'Renovation',
+		'LLC',
+		'Corp',
+		'Inc',
+		'Co'
+	]
 
-	company_name = re.search(
-		r'[^\n]*(Contractors|Contracting|Remodeling|Renovation|Company|LLC|Corp|Inc)(?!\w)',
-		text, flags=re.IGNORECASE)
+	for word in company_words:
+		print('Searching for "' + word + '"')
+		company_name = re.search(
+			r'\w+[ \t\w]*' + word + '(?!\w)', text, flags=re.I)
+
+		if company_name:
+			break
 
 	if not company_name:
-		company_name = re.search(r'^.+$', text)
+		company_name = re.search(
+			r'\w+[ \t\w]*' + search_term + '(?!\w)', text, flags=re.I)
+
+	if not company_name:
+		company_name = re.search(r'\w+[ \t\w]*', text)
 
 	results = append_match(company_name, results)
+
+	print('Searching for phone number')
 
 	phone_number = re.search(
 		r'(\(\s*)?\d{3}\s*\)?(\s|-)*\d{3}(\s|-)*\d{4}', text)
 
 	results = append_match(phone_number, results)
 
-	email_address = re.search(
-		r'\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+',
-		text, flags=re.IGNORECASE)
+	print('Searching for email address')
+
+	email_address = re.search(r'[\w.-]*@[\w.-]*', text)
 
 	results = append_match(email_address, results)
 
-	zip_code = re.search(
-		r'(?:^|\D)(\d{5})(?!\d)', text)
+	print('Searching for zip code')
+
+	zip_code = re.search(r'(\d{5})', text)
 
 	results = append_match(zip_code, results, True)
 
@@ -179,6 +201,8 @@ if __name__ == '__main__':
 		'Date Scraped'
 	], True)
 
+	print('Begin the scrape!')
+
 	# Search on Bing -- queries are customized for optimal results
 	for term in search_terms:
 		search_results = None
@@ -198,19 +222,21 @@ if __name__ == '__main__':
 		search_results = bing_web_search(bing_sub_key, search_query)
 		time.sleep(1)
 
-		for current_page in search_results['webPages']['value'][:3]:
+		for current_page in search_results['webPages']['value'][3:]:
 			webpage = requests.get(current_page['url'])
-			scrape_results = scrape(BeautifulSoup((webpage.text), 'html.parser'))
 
-		# Add service type and scrape date to results and write to Excel sheet
-		scrape_results.append(term.capitalize())
-		scrape_results.append(date.today())
+			print('\nScraping ' + current_page['url'])
 
-		write_row(ws, scrape_results)
+			scrape_results = scrape(
+				BeautifulSoup((webpage.text), 'html.parser'), term)
+			scrape_results.append(term.capitalize())
+			scrape_results.append(date.today())
 
-		break
+			write_row(ws, scrape_results)
 
 	resize_columns(ws)
+
+	print('Scrape complete!')
 
 	try:
 		wb.save('/mnt/e/fancy/Desktop/scrape results.xlsx')
