@@ -50,56 +50,34 @@ def scrape(soup, search_term):
 	text = soup.get_text()
 	results = []
 
-	company_words = [
-		# 'Contractors',
-		# 'Contracting',
-		# 'Remodeling',
-		# 'Renovation',
-		'LLC',
-		'Corp',
-		'Inc',
-		'Co'
-	]
+	# TODO:
+	# Use urllib to extract domain names from urls
+	# Also blacklist common websites like yellow pages, yelp, etc.
 
-	for word in company_words:
-		print('Searching for "' + word + '"')
-		company_name = re.search(
-			r'\w+[ \t\w]*' + word + '(?!\w)', text, flags=re.I)
+	print('Searching for company name/first line')
 
-		if company_name:
-			break
-
-	if not company_name:
-		company_name = re.search(
-			r'\w+[ \t\w]*' + search_term + '(?!\w)', text, flags=re.I)
-
-	if not company_name:
-		company_name = re.search(r'\w+[ \t\w]*', text)
-
-	results = append_match(company_name, results)
+	first_line = re.search(r'\w+[ \t\w.-]*', text)
+	results = append_match(first_line, results)
 
 	print('Searching for phone number')
 
 	phone_number = re.search(
 		r'(\(\s*)?\d{3}\s*\)?(\s|-)*\d{3}(\s|-)*\d{4}', text)
-
 	results = append_match(phone_number, results)
 
 	print('Searching for email address')
 
 	email_address = re.search(r'[\w.-]*@[\w.-]*', text)
-
 	results = append_match(email_address, results)
 
 	print('Searching for zip code')
 
-	zip_code = re.search(r'(\d{5})', text)
-
-	results = append_match(zip_code, results, True)
+	zip_code = re.search(r'\d{5}', text)
+	results = append_match(zip_code, results)
 
 	return results
 
-def append_match(match, list, zip=False):
+def append_match(match, list):
 	"""
 	Helper function to reduce code repetition.
 
@@ -111,19 +89,12 @@ def append_match(match, list, zip=False):
 	Parameters:
 		match (Match): Result of re.search()
 		list (List): List to add matches to.
-		zip (bool): Flag indicating if searching for zip code.
 
 	Returns:
 		list (List): Modified list.
 	"""
 	if match:
-		match_string = match.group(0)
-
-		if zip:
-			if not match_string.isdigit():
-				match_string = match_string[1:]
-
-		list.append(match_string)
+		list.append(match.group(0))
 
 	else:
 		list.append('')
@@ -193,12 +164,13 @@ if __name__ == '__main__':
 	wb = openpyxl.Workbook()
 	ws = wb.active
 	write_row(ws, [
-		'Company Name',
+		'Company Name (First Line of Text)',
 		'Phone Number',
 		'Email Address',
 		'Zip Code',
 		'Service Type',
-		'Date Scraped'
+		'Date Scraped',
+		'Website url'
 	], True)
 
 	print('Begin the scrape!')
@@ -206,7 +178,6 @@ if __name__ == '__main__':
 	# Search on Bing -- queries are customized for optimal results
 	for term in search_terms:
 		search_results = None
-		webpage = None
 
 		search_query = 'wix.com + "' + term
 
@@ -219,20 +190,32 @@ if __name__ == '__main__':
 		else:
 			search_query += ' contractor"'
 
-		search_results = bing_web_search(bing_sub_key, search_query)
-		time.sleep(1)
+		try:
+			search_results = bing_web_search(bing_sub_key, search_query)
+
+		except:
+			print('Error: bing_web_search() failed')
 
 		for current_page in search_results['webPages']['value'][3:]:
-			webpage = requests.get(current_page['url'])
+			url = current_page['url']
 
-			print('\nScraping ' + current_page['url'])
+			webpage = requests.get(url)
+
+			if webpage.status_code != 200:
+				print('GET request for ' + url + ' failed.')
+				continue
+
+			print('\nScraping ' + url)
 
 			scrape_results = scrape(
 				BeautifulSoup((webpage.text), 'html.parser'), term)
 			scrape_results.append(term.capitalize())
 			scrape_results.append(date.today())
+			scrape_results.append(url)
 
 			write_row(ws, scrape_results)
+
+		time.sleep(1)
 
 	resize_columns(ws)
 
