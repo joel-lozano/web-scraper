@@ -4,6 +4,7 @@ import openpyxl
 import requests
 from datetime import date
 from bs4 import BeautifulSoup
+from urllib.parse import urlparse
 from openpyxl.styles import Font, PatternFill, Color
 
 def bing_web_search(sub_key, query):
@@ -15,6 +16,7 @@ def bing_web_search(sub_key, query):
 		query (string): Requested search term.
 
 	"""
+	# TODO: Set search results to last 24 hours
 
 	search_url = 'https://api.bing.microsoft.com/v7.0/search'
 	h = {'Ocp-Apim-Subscription-Key': sub_key}
@@ -28,7 +30,7 @@ def bing_web_search(sub_key, query):
 	response.raise_for_status()
 	return response.json()
 
-def scrape(soup, search_term):
+def scrape(soup):
 	"""
 	Searches webpage for relevant data.
 
@@ -40,7 +42,6 @@ def scrape(soup, search_term):
 
 	Parameters:
 		soup (BeautifulSoup): HTML parser.
-		search_term (string): Search term used to find webpage on Bing.
 
 	Returns:
 		results: List of strings found in above order.
@@ -50,11 +51,7 @@ def scrape(soup, search_term):
 	text = soup.get_text()
 	results = []
 
-	# TODO:
-	# Use urllib to extract domain names from urls
-	# Also blacklist common websites like yellow pages, yelp, etc.
-
-	print('Searching for company name/first line')
+	print('Searching for first line')
 
 	first_line = re.search(r'\w+[ \t\w.-]*', text)
 	results = append_match(first_line, results)
@@ -70,7 +67,7 @@ def scrape(soup, search_term):
 	email_address = re.search(r'[\w.-]*@[\w.-]*', text)
 	results = append_match(email_address, results)
 
-	print('Searching for zip code')
+	print('Searching for zip code\n')
 
 	zip_code = re.search(r'\d{5}', text)
 	results = append_match(zip_code, results)
@@ -87,7 +84,7 @@ def append_match(match, list):
 	removes extra first character if present (due to limitation of regex).
 
 	Parameters:
-		match (Match): Result of re.search()
+		match (Match): Result of re.search().
 		list (List): List to add matches to.
 
 	Returns:
@@ -159,6 +156,11 @@ if __name__ == '__main__':
 		'solar',
 		'testing abatement'
 	]
+	blacklist = [
+		'www.truteam.com',
+		'www.houzz.com',
+		'www.yellowpages.com',
+	]
 
 	# Create excel workbook and write headers
 	wb = openpyxl.Workbook()
@@ -173,7 +175,7 @@ if __name__ == '__main__':
 		'Website url'
 	], True)
 
-	print('Begin the scrape!')
+	print('Begin the scrape!\n')
 
 	# Search on Bing -- queries are customized for optimal results
 	for term in search_terms:
@@ -199,16 +201,28 @@ if __name__ == '__main__':
 		for current_page in search_results['webPages']['value'][3:]:
 			url = current_page['url']
 
+			parse_result = urlparse(url)
+
+			if parse_result.hostname in blacklist:
+				print('Found hostname in blacklist, skipping website.')
+				print('URL: ' + url + '\n')
+				continue
+
+			if 'nearme' in url or 'near-me' in url:
+				print('Found directory web listing, skipping website.')
+				print('URL: ' + url + '\n')
+				continue
+
 			webpage = requests.get(url)
 
 			if webpage.status_code != 200:
-				print('GET request for ' + url + ' failed.')
+				print('Error: GET request for ' + url + ' failed.\n')
 				continue
 
-			print('\nScraping ' + url)
+			print('Scraping ' + url)
 
 			scrape_results = scrape(
-				BeautifulSoup((webpage.text), 'html.parser'), term)
+				BeautifulSoup((webpage.text), 'html.parser'))
 			scrape_results.append(term.capitalize())
 			scrape_results.append(date.today())
 			scrape_results.append(url)
