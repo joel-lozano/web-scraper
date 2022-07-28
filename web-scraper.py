@@ -23,8 +23,8 @@ def bing_web_search(sub_key, query):
 	p = {
 		'q': query,
 		'textDecorations': True,
-		'textFormat': 'HTML'
-		# 'freshness': 'Day'
+		'textFormat': 'HTML',
+		'freshness': 'Day'
 	}
 
 	response = requests.get(search_url, headers=h, params=p)
@@ -161,6 +161,7 @@ if __name__ == '__main__':
 		'www.truteam.com',
 		'www.houzz.com',
 		'www.yellowpages.com',
+		'nibbler.insites.com'
 	]
 
 	# Fetch excel workbook if it exists
@@ -200,10 +201,13 @@ if __name__ == '__main__':
 
 		search_results = bing_web_search(bing_sub_key, search_query)
 
-		if not search_results:
-			print('Error: bing_web_search() failed')
+		time.sleep(0.34)
 
-		for current_page in search_results['webPages']['value'][3:]:
+		if not 'webPages' in search_results:
+			print('No results found for term: ' + term + '\n')
+			continue
+
+		for current_page in search_results['webPages']['value']:
 			url = current_page['url']
 
 			parse_result = urlparse(url)
@@ -233,8 +237,6 @@ if __name__ == '__main__':
 			scrape_results.append(url)
 
 			write_row(ws, scrape_results)
-
-		time.sleep(1)
 
 	resize_columns(ws)
 
