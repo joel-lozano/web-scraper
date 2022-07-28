@@ -24,6 +24,7 @@ def bing_web_search(sub_key, query):
 		'q': query,
 		'textDecorations': True,
 		'textFormat': 'HTML'
+		# 'freshness': 'Day'
 	}
 
 	response = requests.get(search_url, headers=h, params=p)
@@ -162,8 +163,13 @@ if __name__ == '__main__':
 		'www.yellowpages.com',
 	]
 
-	# Create excel workbook and write headers
-	wb = openpyxl.Workbook()
+	# Fetch excel workbook if it exists
+	wb = openpyxl.load_workbook('/mnt/e/fancy/Desktop/scrape results.xlsx')
+
+	# Otherwise, create workbook and write headers
+	if not wb:
+		wb = openpyxl.Workbook()
+
 	ws = wb.active
 	write_row(ws, [
 		'Company Name (First Line of Text)',
@@ -192,10 +198,9 @@ if __name__ == '__main__':
 		else:
 			search_query += ' contractor"'
 
-		try:
-			search_results = bing_web_search(bing_sub_key, search_query)
+		search_results = bing_web_search(bing_sub_key, search_query)
 
-		except:
+		if not search_results:
 			print('Error: bing_web_search() failed')
 
 		for current_page in search_results['webPages']['value'][3:]:
