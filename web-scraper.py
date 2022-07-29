@@ -1,11 +1,25 @@
 import re
 import time
+import signal
 import openpyxl
 import requests
 from datetime import date
 from bs4 import BeautifulSoup
 from urllib.parse import urlparse
 from openpyxl.styles import Font, PatternFill, Color
+
+def handler(signum, frame):
+	"""
+	Signal handler for alarm signal.
+
+	Does practically nothing -- only used to continue execution where the
+	program would otherwise crash.
+
+	Parameters:
+		Boilerplate signal handler parameters.
+	"""
+
+	raise Exception()
 
 def bing_web_search(sub_key, query):
 	"""
@@ -16,15 +30,12 @@ def bing_web_search(sub_key, query):
 		query (string): Requested search term.
 
 	"""
-	# TODO: Set search results to last 24 hours
 
 	search_url = 'https://api.bing.microsoft.com/v7.0/search'
 	h = {'Ocp-Apim-Subscription-Key': sub_key}
 	p = {
 		'q': query,
-		'textDecorations': True,
-		'textFormat': 'HTML',
-		'freshness': 'Day'
+		# 'freshness': 'Day'
 	}
 
 	response = requests.get(search_url, headers=h, params=p)
@@ -45,33 +56,27 @@ def scrape(soup):
 		soup (BeautifulSoup): HTML parser.
 
 	Returns:
-		results: List of strings found in above order.
+		results (List): List of strings found in above order.
 
 	"""
 
 	text = soup.get_text()
 	results = []
 
-	print('Searching for first line')
-
 	first_line = re.search(r'\w+[ \t\w.-]*', text)
 	results = append_match(first_line, results)
-
-	print('Searching for phone number')
 
 	phone_number = re.search(
 		r'(\(\s*)?\d{3}\s*\)?(\s|-)*\d{3}(\s|-)*\d{4}', text)
 	results = append_match(phone_number, results)
 
-	print('Searching for email address')
-
 	email_address = re.search(r'[\w.-]*@[\w.-]*', text)
 	results = append_match(email_address, results)
 
-	print('Searching for zip code\n')
-
 	zip_code = re.search(r'\d{5}', text)
 	results = append_match(zip_code, results)
+
+	print('Finished scraping page.\n')
 
 	return results
 
@@ -81,8 +86,7 @@ def append_match(match, list):
 
 	Checks if a re.Match object exists. If so, appends to provided list.
 	If not, appends empty string to list -- these cells should be empty in
-	the resulting Excel sheet. If the match being searched for is a zip code,
-	removes extra first character if present (due to limitation of regex).
+	the resulting Excel sheet.
 
 	Parameters:
 		match (Match): Result of re.search().
@@ -143,6 +147,26 @@ def resize_columns(sheet):
 	for column, value in dims.items():
 		sheet.column_dimensions[column].width = value + 1
 
+def url_is_duplicate(sheet, query_url):
+	"""
+	Checks if a url has already been visited by the scraper
+	(i.e. if it is already in the specified Excel sheet).
+
+	Parameters:
+		sheet (Worksheet): Excel sheet to check for provided url.
+		query_url (string): The url in question.
+
+	Returns:
+		True if the url exists in the sheet, false otherwise.
+	"""
+	url_column = sheet['G']
+
+	for cell in range(1, len(url_column)):
+		if url_column[cell].value == query_url:
+			return True
+
+	return False
+
 if __name__ == '__main__':
 
 	bing_sub_key = '01f95d0d6cc2463c81afbff36bc09c24'
@@ -164,11 +188,15 @@ if __name__ == '__main__':
 		'nibbler.insites.com'
 	]
 
+	# Register signal function handler for timing out webpage scrapes
+	signal.signal(signal.SIGALRM, handler)
+
 	# Fetch excel workbook if it exists
-	wb = openpyxl.load_workbook('/mnt/e/fancy/Desktop/scrape results.xlsx')
+	try:
+		wb = openpyxl.load_workbook('/mnt/e/fancy/Desktop/scrape results.xlsx')
 
 	# Otherwise, create workbook and write headers
-	if not wb:
+	except:
 		wb = openpyxl.Workbook()
 
 	ws = wb.active
@@ -180,14 +208,12 @@ if __name__ == '__main__':
 		'Service Type',
 		'Date Scraped',
 		'Website url'
-	], True)
+	], headers=True)
 
 	print('Begin the scrape!\n')
 
 	# Search on Bing -- queries are customized for optimal results
 	for term in search_terms:
-		search_results = None
-
 		search_query = 'wix.com + "' + term
 
 		if term == 'moving hauling':
@@ -199,17 +225,20 @@ if __name__ == '__main__':
 		else:
 			search_query += ' contractor"'
 
-		search_results = bing_web_search(bing_sub_key, search_query)
-
 		time.sleep(0.34)
+		search_results = bing_web_search(bing_sub_key, search_query)
 
 		if not 'webPages' in search_results:
 			print('No results found for term: ' + term + '\n')
 			continue
 
 		for current_page in search_results['webPages']['value']:
+			webpage = None
 			url = current_page['url']
 
+			# Pre-scrape url checking. If the url is in the blacklist,
+			# it looks like a directory web listing, or it's already in
+			# the Excel sheet, skip it
 			parse_result = urlparse(url)
 
 			if parse_result.hostname in blacklist:
@@ -222,16 +251,36 @@ if __name__ == '__main__':
 				print('URL: ' + url + '\n')
 				continue
 
-			webpage = requests.get(url)
+			if url_is_duplicate(ws, url):
+				print('Found url present in Excel sheet, skipping website.')
+				print('URL: ' + url + '\n')
+				continue
+
+			# We have a valid and fresh url -- send a GET request
+			# Set alarm so we don't wait too long for failed
+			# requests.get() calls
+			signal.alarm(5)
+
+			try:
+				webpage = requests.get(url)
+
+			except Exception:
+				print('Error: requests.get() timed out.')
+				print('URL: ' + url + '\n')
+				continue
+
+			signal.alarm(5)
 
 			if webpage.status_code != 200:
-				print('Error: GET request for ' + url + ' failed.\n')
+				print('Error: GET request failed.')
+				print('URL: ' + url + '\n')
 				continue
 
 			print('Scraping ' + url)
 
 			scrape_results = scrape(
-				BeautifulSoup((webpage.text), 'html.parser'))
+                            BeautifulSoup((webpage.text), 'html.parser'))
+
 			scrape_results.append(term.capitalize())
 			scrape_results.append(date.today())
 			scrape_results.append(url)
