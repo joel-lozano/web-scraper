@@ -63,15 +63,23 @@ def scrape(soup):
 	text = soup.get_text()
 	results = []
 
+	print('Searching for first line.')
+
 	first_line = re.search(r'\w+[ \t\w.-]*', text)
 	results = append_match(first_line, results)
+
+	print('Searching for phone number.')
 
 	phone_number = re.search(
 		r'(\(\s*)?\d{3}\s*\)?(\s|-)*\d{3}(\s|-)*\d{4}', text)
 	results = append_match(phone_number, results)
 
+	print('Searching for email address.')
+
 	email_address = re.search(r'[\w.-]*@[\w.-]*', text)
 	results = append_match(email_address, results)
+
+	print('Searching for zip code.')
 
 	zip_code = re.search(r'\d{5}', text)
 	results = append_match(zip_code, results)
@@ -146,6 +154,9 @@ def resize_columns(sheet):
 
 	for column, value in dims.items():
 		sheet.column_dimensions[column].width = value + 1
+
+	# 'First line' column is liable to end up too long - truncate
+	sheet.column_dimensions['A'].width /= 2
 
 def url_is_duplicate(sheet, query_url):
 	"""
