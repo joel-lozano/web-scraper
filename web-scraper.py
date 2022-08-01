@@ -34,7 +34,7 @@ def bing_web_search(sub_key, query):
 	search_url = 'https://api.bing.microsoft.com/v7.0/search'
 	h = {'Ocp-Apim-Subscription-Key': sub_key}
 	p = {
-		'q': query,
+		'q': query
 		# 'freshness': 'Day'
 	}
 
@@ -155,7 +155,7 @@ def resize_columns(sheet):
 	for column, value in dims.items():
 		sheet.column_dimensions[column].width = value + 1
 
-	# 'First line' column is liable to end up too long - truncate
+	# 'First line' column is liable to end up too long - shorten
 	sheet.column_dimensions['A'].width /= 2
 
 def url_is_duplicate(sheet, query_url):
@@ -204,7 +204,7 @@ if __name__ == '__main__':
 
 	# Fetch excel workbook if it exists
 	try:
-		wb = openpyxl.load_workbook('/mnt/e/fancy/Desktop/scrape results.xlsx')
+		wb = openpyxl.load_workbook('scrape results.xlsx')
 
 	# Otherwise, create workbook and write headers
 	except:
@@ -280,7 +280,7 @@ if __name__ == '__main__':
 				print('URL: ' + url + '\n')
 				continue
 
-			signal.alarm(5)
+			signal.alarm(0)
 
 			if webpage.status_code != 200:
 				print('Error: GET request failed.')
@@ -303,7 +303,7 @@ if __name__ == '__main__':
 	print('Scrape complete!')
 
 	try:
-		wb.save('/mnt/e/fancy/Desktop/scrape results.xlsx')
+		wb.save('scrape results.xlsx')
 
 	except:
 		print('Error: Excel sheet is already open. Close it and try again.')
