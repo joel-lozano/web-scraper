@@ -155,8 +155,10 @@ def resize_columns(sheet):
 	for column, value in dims.items():
 		sheet.column_dimensions[column].width = value + 1
 
-	# 'First line' column is liable to end up too long - shorten
+	# First line and email address columns are liable to end up
+	# too long - shorten
 	sheet.column_dimensions['A'].width /= 2
+	sheet.column_dimensions['C'].width /= 2
 
 def url_is_duplicate(sheet, query_url):
 	"""
@@ -212,6 +214,7 @@ if __name__ == '__main__':
 
 	# Fetch excel workbook if it exists
 	try:
+		# wb = openpyxl.load_workbook('/mnt/e/fancy/Desktop/scrape results.xlsx')
 		wb = openpyxl.load_workbook('scrape results.xlsx')
 
 	# Otherwise, create workbook and write headers
@@ -302,6 +305,12 @@ if __name__ == '__main__':
 				scrape_results = scrape(
 								BeautifulSoup((webpage.text), 'html.parser'))
 
+				# We're not interested in results without phone numbers
+				if scrape_results[1] == '':
+					print('No phone number found, skipping website')
+					print('URL: ' + url + '\n')
+					continue
+
 				scrape_results.append(term.capitalize())
 				scrape_results.append(date.today())
 				scrape_results.append(url)
@@ -314,6 +323,7 @@ if __name__ == '__main__':
 
 	try:
 		wb.save('scrape results.xlsx')
+		# wb.save('/mnt/e/fancy/Desktop/scrape results.xlsx')
 
 	except:
 		print('Error: Excel sheet is already open. Close it and try again.')
