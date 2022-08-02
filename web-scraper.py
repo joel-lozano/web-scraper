@@ -181,6 +181,14 @@ def url_is_duplicate(sheet, query_url):
 if __name__ == '__main__':
 
 	bing_sub_key = '01f95d0d6cc2463c81afbff36bc09c24'
+	search_websites = [
+		'wix.com',
+		'jimdo.com',
+		'godaddy.com',
+		'squarespace.com',
+		'zyro.com',
+		'wordpress.com'
+	]
 	search_terms = [
 		'fireplace',
 		'masonry',
@@ -224,79 +232,81 @@ if __name__ == '__main__':
 	print('Begin the scrape!\n')
 
 	# Search on Bing -- queries are customized for optimal results
-	for term in search_terms:
-		search_query = 'wix.com + "' + term
+	for website in search_websites:
+		for term in search_terms:
+			search_query = website + ' + "' + term
 
-		if term == 'moving hauling':
-			search_query += ' company"'
+			if term == 'moving hauling':
+				search_query += ' company"'
 
-		elif term == 'testing abatement':
-			search_query += '"'
+			elif term == 'testing abatement':
+				search_query += '"'
 
-		else:
-			search_query += ' contractor"'
+			else:
+				search_query += ' contractor"'
 
-		time.sleep(0.34)
-		search_results = bing_web_search(bing_sub_key, search_query)
+			print('Searching for query: ' + search_query)
 
-		if not 'webPages' in search_results:
-			print('No results found for term: ' + term + '\n')
-			continue
+			# Bing Web Search API allows 3 searches per second
+			time.sleep(0.34)
+			search_results = bing_web_search(bing_sub_key, search_query)
 
-		for current_page in search_results['webPages']['value']:
-			webpage = None
-			url = current_page['url']
-
-			# Pre-scrape url checking. If the url is in the blacklist,
-			# it looks like a directory web listing, or it's already in
-			# the Excel sheet, skip it
-			parse_result = urlparse(url)
-
-			if parse_result.hostname in blacklist:
-				print('Found hostname in blacklist, skipping website.')
-				print('URL: ' + url + '\n')
+			if not 'webPages' in search_results:
+				print('No results found for query: ' + search_query + '\n')
 				continue
 
-			if 'nearme' in url or 'near-me' in url:
-				print('Found directory web listing, skipping website.')
-				print('URL: ' + url + '\n')
-				continue
+			for current_page in search_results['webPages']['value']:
+				webpage = None
+				url = current_page['url']
 
-			if url_is_duplicate(ws, url):
-				print('Found url present in Excel sheet, skipping website.')
-				print('URL: ' + url + '\n')
-				continue
+				# Pre-scrape url checking. If the url is in the blacklist,
+				# it looks like a directory web listing, or it's already in
+				# the Excel sheet, skip it
+				if urlparse(url).hostname in blacklist:
+					print('Found hostname in blacklist, skipping website.')
+					print('URL: ' + url + '\n')
+					continue
 
-			# We have a valid and fresh url -- send a GET request
-			# Set alarm so we don't wait too long for failed
-			# requests.get() calls
-			signal.alarm(5)
+				if 'nearme' in url or 'near-me' in url:
+					print('Found directory web listing, skipping website.')
+					print('URL: ' + url + '\n')
+					continue
 
-			try:
-				webpage = requests.get(url)
+				if url_is_duplicate(ws, url):
+					print('Found url present in Excel sheet, skipping website.')
+					print('URL: ' + url + '\n')
+					continue
 
-			except Exception:
-				print('Error: requests.get() timed out.')
-				print('URL: ' + url + '\n')
-				continue
+				# We have a valid and fresh url -- send a GET request
+				# Set alarm so we don't wait too long for failed
+				# requests.get() calls
+				signal.alarm(5)
 
-			signal.alarm(0)
+				try:
+					webpage = requests.get(url)
 
-			if webpage.status_code != 200:
-				print('Error: GET request failed.')
-				print('URL: ' + url + '\n')
-				continue
+				except Exception:
+					print('Error: requests.get() timed out.')
+					print('URL: ' + url + '\n')
+					continue
 
-			print('Scraping ' + url)
+				signal.alarm(0)
 
-			scrape_results = scrape(
-                            BeautifulSoup((webpage.text), 'html.parser'))
+				if webpage.status_code != 200:
+					print('Error: GET request failed.')
+					print('URL: ' + url + '\n')
+					continue
 
-			scrape_results.append(term.capitalize())
-			scrape_results.append(date.today())
-			scrape_results.append(url)
+				print('Scraping ' + url)
 
-			write_row(ws, scrape_results)
+				scrape_results = scrape(
+								BeautifulSoup((webpage.text), 'html.parser'))
+
+				scrape_results.append(term.capitalize())
+				scrape_results.append(date.today())
+				scrape_results.append(url)
+
+				write_row(ws, scrape_results)
 
 	resize_columns(ws)
 
