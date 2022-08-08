@@ -1,4 +1,5 @@
 import re
+import sys
 import time
 import signal
 import openpyxl
@@ -21,7 +22,7 @@ def handler(signum, frame):
 
 	raise Exception()
 
-def bing_web_search(sub_key, query):
+def bing_web_search(sub_key, query, freshResults):
 	"""
 	Searches for a query online using BingSearch API.
 
@@ -35,8 +36,10 @@ def bing_web_search(sub_key, query):
 	h = {'Ocp-Apim-Subscription-Key': sub_key}
 	p = {
 		'q': query
-		# 'freshness': 'Day'
 	}
+
+	if freshResults:
+		p['freshness'] = 'Day'
 
 	response = requests.get(search_url, headers=h, params=p)
 	response.raise_for_status()
@@ -182,6 +185,20 @@ def url_is_duplicate(sheet, query_url):
 
 if __name__ == '__main__':
 
+	if len(sys.argv) != 2:
+		print('Usage: python3 web_scraper.py -<flag>\n'	\
+			  'Flag options:\n'							\
+			  'a = all time results\n'					\
+			  'd = last day results')
+		sys.exit()
+
+	argFlag = sys.argv[1]
+
+	if argFlag != '-a' and argFlag != '-d':
+		print('Error: Invalid flag argument.\n'			\
+			  'Use -a or -d and try again.')
+		sys.exit()
+
 	bing_sub_key = '01f95d0d6cc2463c81afbff36bc09c24'
 	search_websites = [
 		'wix.com',
@@ -248,11 +265,16 @@ if __name__ == '__main__':
 			else:
 				search_query += ' contractor"'
 
-			print('Searching for query: ' + search_query)
-
 			# Bing Web Search API allows 3 searches per second
 			time.sleep(0.34)
-			search_results = bing_web_search(bing_sub_key, search_query)
+
+			recentResults = False
+
+			if argFlag == '-d':
+				recentResults = True
+
+			search_results = bing_web_search(
+				bing_sub_key, search_query, recentResults)
 
 			if not 'webPages' in search_results:
 				print('No results found for query: ' + search_query + '\n')
@@ -296,7 +318,7 @@ if __name__ == '__main__':
 				signal.alarm(0)
 
 				if webpage.status_code != 200:
-					print('Error: GET request failed.')
+					print('Error: Non-200 response.')
 					print('URL: ' + url + '\n')
 					continue
 
@@ -322,8 +344,8 @@ if __name__ == '__main__':
 	print('Scrape complete!')
 
 	try:
-		wb.save('scrape results.xlsx')
-		# wb.save('/mnt/e/fancy/Desktop/scrape results.xlsx')
+		# wb.save('scrape results.xlsx')
+		wb.save('/mnt/e/fancy/Desktop/scrape results.xlsx')
 
 	except:
 		print('Error: Excel sheet is already open. Close it and try again.')
