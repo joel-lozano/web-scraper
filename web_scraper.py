@@ -203,10 +203,10 @@ def url_is_duplicate(sheet, query_url):
 if __name__ == '__main__':
 
 	if len(sys.argv) != 2:
-		print('Usage: python3 web_scraper.py -<flag>\n'	\
+		print('Usage: python3 web_scraper.py <flag>\n'	\
 			  'Flag options:\n'							\
-			  'a = all time results\n'					\
-			  'd = last day results')
+			  '-a = all time results\n'					\
+			  '-d = last day results')
 		sys.exit(1)
 
 	argFlag = sys.argv[1]
