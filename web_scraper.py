@@ -1,3 +1,22 @@
+"""Contractor web scraper script.
+
+This program automates web searches and pulls contact information from
+service providers' webpages. After running the Python script, a pre-formatted
+Excel sheet will appear in the same directory containing all of the data the
+scraper was able to pull. Uses Microsoft Azure Bing Web Search API for searches
+and regex matching for webpage scrapes.
+
+Arguments:
+	Flag: Changes recency of search results.
+		Possible values:
+			-d:	Top results from the last 24 hours (to be run daily).
+			-a: Top results of all time (to be run weekly).
+
+Example:
+	$ python3 web_scraper.py -d
+
+"""
+
 import re
 import sys
 import time
@@ -69,23 +88,23 @@ def scrape(soup):
 	print('Searching for first line.')
 
 	first_line = re.search(r'\w+[ \t\w.-]*', text)
-	results = append_match(first_line, results)
+	append_match(first_line, results)
 
 	print('Searching for phone number.')
 
 	phone_number = re.search(
 		r'(\(\s*)?\d{3}\s*\)?(\s|-)*\d{3}(\s|-)*\d{4}', text)
-	results = append_match(phone_number, results)
+	append_match(phone_number, results)
 
 	print('Searching for email address.')
 
 	email_address = re.search(r'[\w.-]*@[\w.-]*', text)
-	results = append_match(email_address, results)
+	append_match(email_address, results)
 
 	print('Searching for zip code.')
 
 	zip_code = re.search(r'\d{5}', text)
-	results = append_match(zip_code, results)
+	append_match(zip_code, results)
 
 	print('Finished scraping page.\n')
 
@@ -111,8 +130,6 @@ def append_match(match, list):
 
 	else:
 		list.append('')
-
-	return list
 
 def write_row(sheet, content, headers=False):
 	"""
@@ -190,14 +207,14 @@ if __name__ == '__main__':
 			  'Flag options:\n'							\
 			  'a = all time results\n'					\
 			  'd = last day results')
-		sys.exit()
+		sys.exit(1)
 
 	argFlag = sys.argv[1]
 
 	if argFlag != '-a' and argFlag != '-d':
 		print('Error: Invalid flag argument.\n'			\
 			  'Use -a or -d and try again.')
-		sys.exit()
+		sys.exit(1)
 
 	bing_sub_key = '01f95d0d6cc2463c81afbff36bc09c24'
 	search_websites = [
@@ -229,14 +246,7 @@ if __name__ == '__main__':
 	# Register signal function handler for timing out webpage scrapes
 	signal.signal(signal.SIGALRM, handler)
 
-	# Fetch excel workbook if it exists
-	try:
-		# wb = openpyxl.load_workbook('/mnt/e/fancy/Desktop/scrape results.xlsx')
-		wb = openpyxl.load_workbook('scrape results.xlsx')
-
-	# Otherwise, create workbook and write headers
-	except:
-		wb = openpyxl.Workbook()
+	wb = openpyxl.Workbook()
 
 	ws = wb.active
 	write_row(ws, [
@@ -344,8 +354,7 @@ if __name__ == '__main__':
 	print('Scrape complete!')
 
 	try:
-		# wb.save('scrape results.xlsx')
-		wb.save('/mnt/e/fancy/Desktop/scrape results.xlsx')
+		wb.save('scrape results.xlsx')
 
 	except:
 		print('Error: Excel sheet is already open. Close it and try again.')
