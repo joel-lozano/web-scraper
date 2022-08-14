@@ -283,8 +283,13 @@ if __name__ == '__main__':
 			if argFlag == '-d':
 				recentResults = True
 
-			search_results = bing_web_search(
-				bing_sub_key, search_query, recentResults)
+			try:
+				search_results = bing_web_search(
+					bing_sub_key, search_query, recentResults)
+
+			except:
+				print('Invalid API key. Check your Microsoft Azure subscription and try again.')
+				sys.exit(1)
 
 			if not 'webPages' in search_results:
 				print('No results found for query: ' + search_query + '\n')
