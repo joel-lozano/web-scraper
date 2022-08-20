@@ -16,13 +16,13 @@ Example:
 	$ python3 web_scraper.py -d
 
 """
-
 import re
 import sys
 import time
 import signal
 import openpyxl
 import requests
+from mailer import Mailer
 from datetime import date
 from bs4 import BeautifulSoup
 from urllib.parse import urlparse
@@ -114,9 +114,9 @@ def append_match(match, list):
 	"""
 	Helper function to reduce code repetition.
 
-	Checks if a re.Match object exists. If so, appends to provided list.
-	If not, appends empty string to list -- these cells should be empty in
-	the resulting Excel sheet.
+	Checks if a re.Match object exists. If so, truncates to 50 characters
+	and appends to provided list. If not, appends empty string to list --
+	these cells should be empty in the resulting Excel sheet.
 
 	Parameters:
 		match (Match): Result of re.search().
@@ -126,7 +126,7 @@ def append_match(match, list):
 		list (List): Modified list.
 	"""
 	if match:
-		list.append(match.group(0))
+		list.append(match.group(0)[:50])
 
 	else:
 		list.append('')
@@ -200,6 +200,59 @@ def url_is_duplicate(sheet, query_url):
 
 	return False
 
+def is_1800_number(number):
+	"""
+	Iterates through a phone number checking if it starts in
+	800 or 1800.
+
+	Parameters:
+		number (int): The phone number in question.
+
+	Returns:
+		True if the phone number starts in one of these prefixes,
+		false otherwise.
+	"""
+	place = 0
+	prefix = ''
+	max_prefix_length = 4
+
+	for current_char in number:
+		if place == max_prefix_length:
+			break
+
+		if current_char.isdigit():
+			prefix += current_char
+			place += 1
+
+		if prefix == '800' or prefix == '1800':
+			return True
+
+	return False
+
+def send_email(address, list):
+	"""
+	Converts list of phone numbers and company names
+	to string and sends over email to specified address.
+
+	Parameters:
+		address (string): Email address to send to.
+		list (List): Pre-formatted list of phone numbers and company names.
+	"""
+	email_export_string = ''
+
+	for entry in list:
+		email_export_string += entry
+
+	mail = Mailer(email='lozano.joel.a@gmail.com',
+			  password='balrqolassvrzrel')
+
+	mail.settings(provider=mail.GMAIL)
+
+	mail.send(receiver=address,
+		  subject='Scrape Results ' + str(date.today()),
+		  message=email_export_string,
+		  file='scrape results.xlsx')
+
 if __name__ == '__main__':
 
 	if len(sys.argv) != 2:
@@ -242,6 +295,7 @@ if __name__ == '__main__':
 		'www.yellowpages.com',
 		'nibbler.insites.com'
 	]
+	email_export_list = []
 
 	# Register signal function handler for timing out webpage scrapes
 	signal.signal(signal.SIGALRM, handler)
@@ -343,8 +397,15 @@ if __name__ == '__main__':
 								BeautifulSoup((webpage.text), 'html.parser'))
 
 				# We're not interested in results without phone numbers
-				if scrape_results[1] == '':
+				phone_number = scrape_results[1]
+
+				if phone_number == '':
 					print('No phone number found, skipping website')
+					print('URL: ' + url + '\n')
+					continue
+
+				if is_1800_number(phone_number):
+					print('1-800 number found, skipping website')
 					print('URL: ' + url + '\n')
 					continue
 
@@ -353,6 +414,9 @@ if __name__ == '__main__':
 				scrape_results.append(url)
 
 				write_row(ws, scrape_results)
+
+				company_name = scrape_results[0]
+				email_export_list.append(phone_number + '\t' + company_name + '\r\n')
 
 	resize_columns(ws)
 
@@ -363,3 +427,5 @@ if __name__ == '__main__':
 
 	except:
 		print('Error: Excel sheet is already open. Close it and try again.')
+
+	send_email('lozano.joel.a@gmail.com', email_export_list)
