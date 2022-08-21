@@ -416,7 +416,7 @@ if __name__ == '__main__':
 				write_row(ws, scrape_results)
 
 				company_name = scrape_results[0]
-				email_export_list.append(phone_number + '\t' + company_name + '\r\n')
+				email_export_list.append(phone_number + ' ' + company_name + '<br>')
 
 	resize_columns(ws)
 
