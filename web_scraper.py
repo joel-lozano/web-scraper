@@ -246,8 +246,6 @@ def send_email(address, list):
 	mail = Mailer(email='lozano.joel.a@gmail.com',
 			  password='balrqolassvrzrel')
 
-	mail.settings(provider=mail.GMAIL)
-
 	mail.send(receiver=address,
 		  subject='Scrape Results ' + str(date.today()),
 		  message=email_export_string,
@@ -416,7 +414,8 @@ if __name__ == '__main__':
 				write_row(ws, scrape_results)
 
 				company_name = scrape_results[0]
-				email_export_list.append(phone_number + ' ' + company_name + '<br>')
+				email_address = scrape_results[2]
+				email_export_list.append(phone_number + ' ' + company_name + ' ' + email_address + '<br>')
 
 	resize_columns(ws)
 
@@ -428,4 +427,4 @@ if __name__ == '__main__':
 	except:
 		print('Error: Excel sheet is already open. Close it and try again.')
 
-	send_email('lozano.joel.a@gmail.com', email_export_list)
+	send_email('knicks26@aol.com', email_export_list)
