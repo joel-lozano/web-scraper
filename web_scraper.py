@@ -19,9 +19,11 @@ Example:
 import re
 import sys
 import time
+import pdfkit
 import signal
 import openpyxl
 import requests
+import pandas as pd
 from mailer import Mailer
 from datetime import date
 from bs4 import BeautifulSoup
@@ -249,7 +251,21 @@ def send_email(address, list):
 	mail.send(receiver=address,
 		  subject='Scrape Results ' + str(date.today()),
 		  message=email_export_string,
-		  file='scrape results.xlsx')
+		  file='scrape results.pdf')
+
+def xlsx_to_pdf(filename):
+	"""
+	Converts an Excel sheet to a pdf. Method sourced from
+	StackOverflow.
+
+	Parameters:
+		filename (string): Name of file to convert.
+	"""
+	html_filename = 'converted_xlsx.html'
+
+	df = pd.read_excel(filename)
+	df.to_html(html_filename)
+	pdfkit.from_file(html_filename, 'scrape results.pdf')
 
 if __name__ == '__main__':
 
@@ -427,4 +443,6 @@ if __name__ == '__main__':
 	except:
 		print('Error: Excel sheet is already open. Close it and try again.')
 
-	send_email('knicks26@aol.com', email_export_list)
+	xlsx_to_pdf('scrape results.xlsx')
+
+	send_email('lozano.joel.a@gmail.com', email_export_list)
