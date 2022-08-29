@@ -431,7 +431,10 @@ if __name__ == '__main__':
 
 				company_name = scrape_results[0]
 				email_address = scrape_results[2]
-				email_export_list.append(phone_number + ' ' + company_name + ' ' + email_address + '<br>')
+				email_export_list.append(phone_number + '<br>' + \
+										'Possible Company Name: ' + company_name + '<br>' + \
+										'Email Address: ' + email_address + '<br>' + \
+										'URL: ' + url + '<br><br>')
 
 	resize_columns(ws)
 
