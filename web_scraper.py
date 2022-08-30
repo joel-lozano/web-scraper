@@ -100,7 +100,7 @@ def scrape(soup):
 
 	print('Searching for email address.')
 
-	email_address = re.search(r'[\w.-]*@[\w.-]*', text)
+	email_address = re.search(r'[\w.-]+@[\w.-]+', text)
 	append_match(email_address, results)
 
 	print('Searching for zip code.')
@@ -231,26 +231,22 @@ def is_1800_number(number):
 
 	return False
 
-def send_email(address, list):
+def send_email(address, msg):
 	"""
 	Converts list of phone numbers and company names
 	to string and sends over email to specified address.
 
 	Parameters:
 		address (string): Email address to send to.
-		list (List): Pre-formatted list of phone numbers and company names.
+		msg (string): Pre-formatted list of results.
 	"""
-	email_export_string = ''
-
-	for entry in list:
-		email_export_string += entry
 
 	mail = Mailer(email='lozano.joel.a@gmail.com',
 			  password='balrqolassvrzrel')
 
 	mail.send(receiver=address,
 		  subject='Scrape Results ' + str(date.today()),
-		  message=email_export_string,
+		  message=msg,
 		  file='scrape results.pdf')
 
 def xlsx_to_pdf(filename):
@@ -309,7 +305,7 @@ if __name__ == '__main__':
 		'www.yellowpages.com',
 		'nibbler.insites.com'
 	]
-	email_export_list = []
+	email_export_string = ''
 
 	# Register signal function handler for timing out webpage scrapes
 	signal.signal(signal.SIGALRM, handler)
@@ -431,10 +427,10 @@ if __name__ == '__main__':
 
 				company_name = scrape_results[0]
 				email_address = scrape_results[2]
-				email_export_list.append(phone_number + '<br>' + \
-										'Possible Company Name: ' + company_name + '<br>' + \
-										'Email Address: ' + email_address + '<br>' + \
-										'URL: ' + url + '<br><br>')
+				email_export_string += phone_number + '<br>' + \
+									   'Possible Company Name: ' + company_name + '<br>' + \
+									   'Email Address: ' + email_address + '<br>' + \
+									   'URL: ' + url + '<br><br>'
 
 	resize_columns(ws)
 
@@ -448,4 +444,4 @@ if __name__ == '__main__':
 
 	xlsx_to_pdf('scrape results.xlsx')
 
-	send_email('lozano.joel.a@gmail.com', email_export_list)
+	send_email('lozano.joel.a@gmail.com', email_export_string)
