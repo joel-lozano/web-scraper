@@ -9,19 +9,18 @@ and regex matching for webpage scrapes.
 Arguments:
 	Flag: Changes recency of search results.
 		Possible values:
-			-d:	Top results from the last 24 hours (to be run daily).
-			-a: Top results of all time (to be run weekly).
+			-w:	Top results from the last week.
+			-a: Top results of all time.
 
 Example:
-	$ python3 web_scraper.py -d
+	$ python3 web_scraper.py -w
 
 """
 import re
 import sys
 import time
-import pdfkit
 import signal
-import openpyxl
+import sqlite3
 import requests
 import pandas as pd
 from mailer import Mailer
@@ -60,7 +59,7 @@ def bing_web_search(sub_key, query, freshResults):
 	}
 
 	if freshResults:
-		p['freshness'] = 'Day'
+		p['freshness'] = 'week'
 
 	response = requests.get(search_url, headers=h, params=p)
 	response.raise_for_status()
@@ -133,55 +132,6 @@ def append_match(match, list):
 	else:
 		list.append('')
 
-def write_row(sheet, content, headers=False):
-	"""
-	Writes new row to top of Excel sheet.
-
-	Parameters:
-		sheet (Worksheet): Excel sheet to write to.
-		content (List): List of strings to write.
-		headers (bool): Flag adding extra formatting for headers.
-	"""
-
-	dest_row = 1
-
-	if not headers:
-		sheet.insert_rows(2)
-		dest_row = 2
-
-	for x in range(len(content)):
-		cell = sheet.cell(row = dest_row, column = x + 1)
-		cell.value = content[x]
-		if headers:
-			cell.font = Font(bold=True)
-			cell.fill = PatternFill(patternType='solid',
-									fgColor=Color(rgb='808080'))
-
-def resize_columns(sheet):
-	"""
-	Adjusts column width according to longest element.
-
-	Parameters:
-		sheet (Worksheet): Excel sheet to adjust.
-	"""
-
-	dims = {}
-	for row in sheet.rows:
-		for cell in row:
-			if cell.value:
-				dims[cell.column_letter] = max(
-                    	dims.get(cell.column_letter, 0),
-                		len(str(cell.value))
-					)
-
-	for column, value in dims.items():
-		sheet.column_dimensions[column].width = value + 1
-
-	# First line and email address columns are liable to end up
-	# too long - shorten
-	sheet.column_dimensions['A'].width /= 2
-	sheet.column_dimensions['C'].width /= 2
-
 def url_is_duplicate(sheet, query_url):
 	"""
 	Checks if a url has already been visited by the scraper
@@ -246,22 +196,45 @@ def send_email(address, msg):
 
 	mail.send(receiver=address,
 		  subject='Scrape Results ' + str(date.today()),
-		  message=msg,
-		  file='scrape results.pdf')
+		  message=msg)
 
-def xlsx_to_pdf(filename):
+def create_table(cursor):
 	"""
-	Converts an Excel sheet to a pdf. Method sourced from
-	StackOverflow.
+	Wrapper for SQL command. Creates table if it doesn't exist.
 
 	Parameters:
-		filename (string): Name of file to convert.
+		cursor: sqlite3 cursor.
 	"""
-	html_filename = 'converted_xlsx.html'
+	cursor.execute('CREATE TABLE IF NOT EXISTS urls (url TEXT)')
 
-	df = pd.read_excel(filename)
-	df.to_html(html_filename)
-	pdfkit.from_file(html_filename, 'scrape results.pdf')
+def value_in_db(cursor, value):
+	"""
+	Wrapper for SQL command. Checks if a given value exists in a database.
+
+	Parameters:
+		cursor: sqlite3 cursor.
+		value (string): Value to search for.
+	"""
+	rows = cursor.execute("SELECT url FROM urls WHERE url = ?",
+						  (value,)
+						  ).fetchall()
+
+	if len(rows) > 0:
+		return True
+
+	return False
+
+def insert_value(cursor, value):
+	"""
+	Wrapper for SQL command. Inserts value into database.
+
+	Parameters:
+		cursor: sqlite3 cursor.
+		value (string): Value to insert.
+	"""
+	cursor.execute("INSERT INTO urls (url) VALUES (?)",
+				   (value,)
+				   )
 
 if __name__ == '__main__':
 
@@ -269,14 +242,14 @@ if __name__ == '__main__':
 		print('Usage: python3 web_scraper.py <flag>\n'	\
 			  'Flag options:\n'							\
 			  '-a = all time results\n'					\
-			  '-d = last day results')
+			  '-w = last week results')
 		sys.exit(1)
 
 	argFlag = sys.argv[1]
 
-	if argFlag != '-a' and argFlag != '-d':
+	if argFlag != '-a' and argFlag != '-w':
 		print('Error: Invalid flag argument.\n'			\
-			  'Use -a or -d and try again.')
+			  'Use -a or -w and try again.')
 		sys.exit(1)
 
 	bing_sub_key = '01f95d0d6cc2463c81afbff36bc09c24'
@@ -310,18 +283,10 @@ if __name__ == '__main__':
 	# Register signal function handler for timing out webpage scrapes
 	signal.signal(signal.SIGALRM, handler)
 
-	wb = openpyxl.Workbook()
-
-	ws = wb.active
-	write_row(ws, [
-		'Company Name (First Line of Text)',
-		'Phone Number',
-		'Email Address',
-		'Zip Code',
-		'Service Type',
-		'Date Scraped',
-		'Website url'
-	], headers=True)
+	# Create connection to SQL database
+	connection = sqlite3.connect("records.db")
+	c = connection.cursor()
+	create_table(c)
 
 	print('Begin the scrape!\n')
 
@@ -339,12 +304,9 @@ if __name__ == '__main__':
 			else:
 				search_query += ' contractor"'
 
-			# Bing Web Search API allows 3 searches per second
-			time.sleep(0.34)
-
 			recentResults = False
 
-			if argFlag == '-d':
+			if argFlag == '-w':
 				recentResults = True
 
 			try:
@@ -354,6 +316,9 @@ if __name__ == '__main__':
 			except:
 				print('Invalid API key. Check your Microsoft Azure subscription and try again.')
 				sys.exit(1)
+
+			# Bing Web Search API allows 3 searches per second
+			time.sleep(0.01)
 
 			if not 'webPages' in search_results:
 				print('No results found for query: ' + search_query + '\n')
@@ -376,8 +341,8 @@ if __name__ == '__main__':
 					print('URL: ' + url + '\n')
 					continue
 
-				if url_is_duplicate(ws, url):
-					print('Found url present in Excel sheet, skipping website.')
+				if value_in_db(c, url):
+					print('Found url present in database, skipping website.')
 					print('URL: ' + url + '\n')
 					continue
 
@@ -419,11 +384,7 @@ if __name__ == '__main__':
 					print('URL: ' + url + '\n')
 					continue
 
-				scrape_results.append(term.capitalize())
-				scrape_results.append(date.today())
-				scrape_results.append(url)
-
-				write_row(ws, scrape_results)
+				insert_value(c, url)
 
 				company_name = scrape_results[0]
 				email_address = scrape_results[2]
@@ -432,16 +393,9 @@ if __name__ == '__main__':
 									   'Email Address: ' + email_address + '<br>' + \
 									   'URL: ' + url + '<br><br>'
 
-	resize_columns(ws)
-
 	print('Scrape complete!')
 
-	try:
-		wb.save('scrape results.xlsx')
-
-	except:
-		print('Error: Excel sheet is already open. Close it and try again.')
-
-	xlsx_to_pdf('scrape results.xlsx')
+	connection.commit()
+	connection.close()
 
 	send_email('lozano.joel.a@gmail.com', email_export_string)
