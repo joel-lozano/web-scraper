@@ -1,21 +1,21 @@
 """Contractor web scraper script.
 
 This program automates web searches and pulls contact information from
-service providers' webpages. Formatted results from the scrape will be
-sent to the email address provided on the command line. Uses Microsoft
-Azure Bing Web Search API for searches, regex for webpage scrapes, and
-sqlite3 for storing records.
+service providers' webpages. Results from the scrape will be sent to the
+email address provided on the command line. Uses Microsoft Azure Bing Web
+Search API for searches, regex for webpage scrapes, and sqlite3 for storing
+records.
 
 Arguments:
 	Flag: Changes recency of search results.
 		Possible values:
-			-w:	Top results from the last week.
 			-a: Top results of all time.
+			-w:	Top results from the last week.
 
 	Email address: Destination address to send results to.
 
 Example:
-	$ python3 web_scraper.py -w
+	$ python3 web_scraper.py -a
 
 """
 import re
@@ -24,19 +24,16 @@ import time
 import signal
 import sqlite3
 import requests
-import pandas as pd
 from mailer import Mailer
 from datetime import date
 from bs4 import BeautifulSoup
 from urllib.parse import urlparse
-from openpyxl.styles import Font, PatternFill, Color
 
 def handler(signum, frame):
 	"""
 	Signal handler for alarm signal.
 
-	Does practically nothing -- only used to continue execution where the
-	program would otherwise crash.
+	Does practically nothing -- only used to wake up from hanging function calls.
 
 	Parameters:
 		Boilerplate signal handler parameters.
@@ -46,11 +43,12 @@ def handler(signum, frame):
 
 def bing_web_search(sub_key, query, freshResults):
 	"""
-	Searches for a query online using BingSearch API.
+	Searches for a query online using Bing Web Search API.
 
 	Parameters:
 		sub_key (string): Obtained from Microsoft Azure BingSearch service.
 		query (string): Requested search term.
+		freshResults (Bool): Flag determining recency of search results.
 
 	"""
 
@@ -72,10 +70,8 @@ def scrape(soup):
 	Searches webpage for relevant data.
 
 	Uses regex to find company name, phone number, email address, and zip code.
-	Company name is found using a list of common words associated with the names
-	of businesses. If a match is not found with this approach, searches for lines
-	terminating with the search term used to find the webpage. If a match is still
-	not found, grabs the first line with any text.
+	The company name cannot be reliably obtained with a simplistic regex-based
+	approach, so the program simply grabs the first line with any text instead.
 
 	Parameters:
 		soup (BeautifulSoup): HTML parser.
@@ -122,12 +118,10 @@ def append_match(match, list):
 	a placeholder.
 
 	Parameters:
-		match (Match): Result of re.search().
+		match: re.Match object.
 		list (List): List to add matches to.
-
-	Returns:
-		list (List): Modified list.
 	"""
+
 	if match:
 		list.append(match.group(0)[:50])
 
@@ -136,16 +130,12 @@ def append_match(match, list):
 
 def is_1800_number(number):
 	"""
-	Iterates through a phone number checking if it starts in
-	800 or 1800.
+	Returns true if a number starts in 800 or 1800, false otherwise.
 
 	Parameters:
 		number (int): The phone number in question.
-
-	Returns:
-		True if the phone number starts in one of these prefixes,
-		false otherwise.
 	"""
+
 	if number[:3] == '800' or number[:4] =='1800':
 		return True
 
@@ -153,12 +143,11 @@ def is_1800_number(number):
 
 def send_email(address, msg):
 	"""
-	Converts list of phone numbers and company names
-	to string and sends over email to specified address.
+	Sends email using quick-mailer package.
 
 	Parameters:
 		address (string): Email address to send to.
-		msg (string): Pre-formatted list of results.
+		msg (string): Email body contents.
 	"""
 
 	mail = Mailer(email='lozano.joel.a@gmail.com',
@@ -177,6 +166,7 @@ def homogenize(number):
 	Parameters:
 		number (string): Phone number to format.
 	"""
+
 	ret = ''
 
 	for current_char in number:
@@ -187,14 +177,15 @@ def homogenize(number):
 
 def initialize_cursor(conn):
 	"""
-	Initializes cursor and creates table if it does not already exist.
+	Initializes sqlite3 cursor and creates table if it does not already exist.
 
 	Parameters:
 		conn: sqlite3 database connection.
 
 	Returns:
-		c: sqlite3 cursor.
+		c: Cursor.
 	"""
+
 	c = conn.cursor()
 	c.execute('CREATE TABLE IF NOT EXISTS numbers (number TEXT)')
 
@@ -208,6 +199,7 @@ def value_in_db(cursor, value):
 		cursor: sqlite3 cursor.
 		value (string): Value to search for.
 	"""
+
 	rows = cursor.execute("SELECT number FROM numbers WHERE number = ?",
 						  (value,)
 						  ).fetchall()
@@ -225,6 +217,7 @@ def insert_value(cursor, value):
 		cursor: sqlite3 cursor.
 		value (string): Value to insert.
 	"""
+
 	cursor.execute("INSERT INTO numbers (number) VALUES (?)",
 				   (value,)
 				   )
