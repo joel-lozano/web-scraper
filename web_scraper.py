@@ -1,16 +1,18 @@
 """Contractor web scraper script.
 
 This program automates web searches and pulls contact information from
-service providers' webpages. After running the Python script, a pre-formatted
-Excel sheet will appear in the same directory containing all of the data the
-scraper was able to pull. Uses Microsoft Azure Bing Web Search API for searches
-and regex matching for webpage scrapes.
+service providers' webpages. Formatted results from the scrape will be
+sent to the email address provided on the command line. Uses Microsoft
+Azure Bing Web Search API for searches, regex for webpage scrapes, and
+sqlite3 for storing records.
 
 Arguments:
 	Flag: Changes recency of search results.
 		Possible values:
 			-w:	Top results from the last week.
 			-a: Top results of all time.
+
+	Email address: Destination address to send results to.
 
 Example:
 	$ python3 web_scraper.py -w
@@ -116,8 +118,8 @@ def append_match(match, list):
 	Helper function to reduce code repetition.
 
 	Checks if a re.Match object exists. If so, truncates to 50 characters
-	and appends to provided list. If not, appends empty string to list --
-	these cells should be empty in the resulting Excel sheet.
+	and appends to provided list. If not, appends empty string to list as
+	a placeholder.
 
 	Parameters:
 		match (Match): Result of re.search().
@@ -132,26 +134,6 @@ def append_match(match, list):
 	else:
 		list.append('')
 
-def url_is_duplicate(sheet, query_url):
-	"""
-	Checks if a url has already been visited by the scraper
-	(i.e. if it is already in the specified Excel sheet).
-
-	Parameters:
-		sheet (Worksheet): Excel sheet to check for provided url.
-		query_url (string): The url in question.
-
-	Returns:
-		True if the url exists in the sheet, false otherwise.
-	"""
-	url_column = sheet['G']
-
-	for cell in range(1, len(url_column)):
-		if url_column[cell].value == query_url:
-			return True
-
-	return False
-
 def is_1800_number(number):
 	"""
 	Iterates through a phone number checking if it starts in
@@ -164,20 +146,8 @@ def is_1800_number(number):
 		True if the phone number starts in one of these prefixes,
 		false otherwise.
 	"""
-	place = 0
-	prefix = ''
-	max_prefix_length = 4
-
-	for current_char in number:
-		if place == max_prefix_length:
-			break
-
-		if current_char.isdigit():
-			prefix += current_char
-			place += 1
-
-		if prefix == '800' or prefix == '1800':
-			return True
+	if number[:3] == '800' or number[:4] =='1800':
+		return True
 
 	return False
 
@@ -198,14 +168,37 @@ def send_email(address, msg):
 		  subject='Scrape Results ' + str(date.today()),
 		  message=msg)
 
-def create_table(cursor):
+def homogenize(number):
 	"""
-	Wrapper for SQL command. Creates table if it doesn't exist.
+	Removes all nondigit characters from a phone number.
+	Allows accurate comparison of phone numbers regardless
+	of format.
 
 	Parameters:
-		cursor: sqlite3 cursor.
+		number (string): Phone number to format.
 	"""
-	cursor.execute('CREATE TABLE IF NOT EXISTS urls (url TEXT)')
+	ret = ''
+
+	for current_char in number:
+		if current_char.isdigit():
+			ret += current_char
+
+	return ret
+
+def initialize_cursor(conn):
+	"""
+	Initializes cursor and creates table if it does not already exist.
+
+	Parameters:
+		conn: sqlite3 database connection.
+
+	Returns:
+		c: sqlite3 cursor.
+	"""
+	c = conn.cursor()
+	c.execute('CREATE TABLE IF NOT EXISTS numbers (number TEXT)')
+
+	return c
 
 def value_in_db(cursor, value):
 	"""
@@ -215,7 +208,7 @@ def value_in_db(cursor, value):
 		cursor: sqlite3 cursor.
 		value (string): Value to search for.
 	"""
-	rows = cursor.execute("SELECT url FROM urls WHERE url = ?",
+	rows = cursor.execute("SELECT number FROM numbers WHERE number = ?",
 						  (value,)
 						  ).fetchall()
 
@@ -232,14 +225,14 @@ def insert_value(cursor, value):
 		cursor: sqlite3 cursor.
 		value (string): Value to insert.
 	"""
-	cursor.execute("INSERT INTO urls (url) VALUES (?)",
+	cursor.execute("INSERT INTO numbers (number) VALUES (?)",
 				   (value,)
 				   )
 
 if __name__ == '__main__':
 
-	if len(sys.argv) != 2:
-		print('Usage: python3 web_scraper.py <flag>\n'	\
+	if len(sys.argv) != 3:
+		print('Usage: python3 web_scraper.py <flag> <email address>\n'	\
 			  'Flag options:\n'							\
 			  '-a = all time results\n'					\
 			  '-w = last week results')
@@ -248,8 +241,15 @@ if __name__ == '__main__':
 	argFlag = sys.argv[1]
 
 	if argFlag != '-a' and argFlag != '-w':
-		print('Error: Invalid flag argument.\n'			\
+		print('Error: Invalid flag argument.\n'	\
 			  'Use -a or -w and try again.')
+		sys.exit(1)
+
+	export_email_address = sys.argv[2]
+
+	if '@' not in export_email_address:
+		print('Error: Invalid email address.\n'	\
+			  'Check destination address and try again.')
 		sys.exit(1)
 
 	bing_sub_key = '01f95d0d6cc2463c81afbff36bc09c24'
@@ -278,15 +278,13 @@ if __name__ == '__main__':
 		'www.yellowpages.com',
 		'nibbler.insites.com'
 	]
-	email_export_string = ''
+	export_email_string = ''
 
 	# Register signal function handler for timing out webpage scrapes
 	signal.signal(signal.SIGALRM, handler)
 
-	# Create connection to SQL database
-	connection = sqlite3.connect("records.db")
-	c = connection.cursor()
-	create_table(c)
+	connection = sqlite3.connect('records.db')
+	cursor = initialize_cursor(connection)
 
 	print('Begin the scrape!\n')
 
@@ -310,14 +308,16 @@ if __name__ == '__main__':
 				recentResults = True
 
 			try:
-				search_results = bing_web_search(
-					bing_sub_key, search_query, recentResults)
+				search_results = bing_web_search(bing_sub_key,
+												 search_query,
+												 recentResults
+												 )
 
 			except:
-				print('Invalid API key. Check your Microsoft Azure subscription and try again.')
+				print('API key rejected. Check your Microsoft Azure subscription and try again.')
 				sys.exit(1)
 
-			# Bing Web Search API allows 3 searches per second
+			# Restrict search frequency for Bing Web Search API
 			time.sleep(0.01)
 
 			if not 'webPages' in search_results:
@@ -328,9 +328,8 @@ if __name__ == '__main__':
 				webpage = None
 				url = current_page['url']
 
-				# Pre-scrape url checking. If the url is in the blacklist,
-				# it looks like a directory web listing, or it's already in
-				# the Excel sheet, skip it
+				# Pre-scrape url checking. If the url is in the blacklist
+				# or it looks like a directory web listing, skip it
 				if urlparse(url).hostname in blacklist:
 					print('Found hostname in blacklist, skipping website.')
 					print('URL: ' + url + '\n')
@@ -341,14 +340,7 @@ if __name__ == '__main__':
 					print('URL: ' + url + '\n')
 					continue
 
-				if value_in_db(c, url):
-					print('Found url present in database, skipping website.')
-					print('URL: ' + url + '\n')
-					continue
-
-				# We have a valid and fresh url -- send a GET request
-				# Set alarm so we don't wait too long for failed
-				# requests.get() calls
+				# Set alarm to avoid waiting too long on failed GET requests
 				signal.alarm(5)
 
 				try:
@@ -368,27 +360,36 @@ if __name__ == '__main__':
 
 				print('Scraping ' + url)
 
-				scrape_results = scrape(
-								BeautifulSoup((webpage.text), 'html.parser'))
+				scrape_results = scrape(BeautifulSoup((webpage.text),
+								 		'html.parser')
+										)
 
-				# We're not interested in results without phone numbers
 				phone_number = scrape_results[1]
 
+				# If no number is found, the number is a 1800, or it's a duplicate,
+				# skip the website
 				if phone_number == '':
 					print('No phone number found, skipping website')
 					print('URL: ' + url + '\n')
 					continue
 
-				if is_1800_number(phone_number):
+				homogenized_number = homogenize(phone_number)
+
+				if is_1800_number(homogenized_number):
 					print('1-800 number found, skipping website')
 					print('URL: ' + url + '\n')
 					continue
 
-				insert_value(c, url)
+				if value_in_db(cursor, homogenized_number):
+					print('Found phone number present in database, skipping website.')
+					print('URL: ' + url + '\n')
+					continue
+
+				insert_value(cursor, homogenized_number)
 
 				company_name = scrape_results[0]
 				email_address = scrape_results[2]
-				email_export_string += phone_number + '<br>' + \
+				export_email_string += phone_number + '<br>' + \
 									   'Possible Company Name: ' + company_name + '<br>' + \
 									   'Email Address: ' + email_address + '<br>' + \
 									   'URL: ' + url + '<br><br>'
@@ -398,4 +399,8 @@ if __name__ == '__main__':
 	connection.commit()
 	connection.close()
 
-	send_email('lozano.joel.a@gmail.com', email_export_string)
+	try:
+		send_email(export_email_address, export_email_string)
+
+	except:
+		print("mail.send() failed. Check destination email address and try again.")
