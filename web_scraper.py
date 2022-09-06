@@ -21,18 +21,19 @@ def handler(signum, frame):
 
 	raise Exception()
 
-def bing_web_search(sub_key, query, freshResults):
+def bing_web_search(query, freshResults):
 	"""
 	Searches for a query online using Bing Web Search API.
 
 	Parameters:
-		sub_key (string): Obtained from Microsoft Azure BingSearch service.
 		query (string): Requested search term.
 		freshResults (Bool): Flag determining recency of search results.
 
 	"""
 
+	sub_key = '01f95d0d6cc2463c81afbff36bc09c24'
 	search_url = 'https://api.bing.microsoft.com/v7.0/search'
+
 	h = {'Ocp-Apim-Subscription-Key': sub_key}
 	p = {
 		'q': query,
@@ -222,7 +223,6 @@ if __name__ == '__main__':
 			  'Check destination address and try again.')
 		sys.exit(1)
 
-	bing_sub_key = '01f95d0d6cc2463c81afbff36bc09c24'
 	search_websites = [
 		'wix.com',
 		'jimdo.com',
@@ -278,10 +278,7 @@ if __name__ == '__main__':
 				recentResults = True
 
 			try:
-				search_results = bing_web_search(bing_sub_key,
-												 search_query,
-												 recentResults
-												 )
+				search_results = bing_web_search(search_query, recentResults)
 
 			except:
 				print('API key rejected. Check your Microsoft Azure subscription and try again.')
