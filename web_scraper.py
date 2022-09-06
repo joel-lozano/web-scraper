@@ -327,9 +327,8 @@ if __name__ == '__main__':
 
 				print('Scraping ' + url)
 
-				scrape_results = scrape(BeautifulSoup((webpage.text),
-								 		'html.parser')
-										)
+				s = BeautifulSoup(webpage.text, 'html.parser')
+				scrape_results = scrape(s)
 
 				phone_number = scrape_results[1]
 
