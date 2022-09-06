@@ -55,7 +55,9 @@ def bing_web_search(sub_key, query, freshResults):
 	search_url = 'https://api.bing.microsoft.com/v7.0/search'
 	h = {'Ocp-Apim-Subscription-Key': sub_key}
 	p = {
-		'q': query
+		'q': query,
+		'mkt': 'en-US',
+		'setLang': 'en-US'
 	}
 
 	if freshResults:
@@ -69,12 +71,12 @@ def scrape(soup):
 	"""
 	Searches webpage for relevant data.
 
-	Uses regex to find company name, phone number, email address, and zip code.
+	Uses regex to find company name, phone number, and email address on webpage.
 	The company name cannot be reliably obtained with a simplistic regex-based
 	approach, so the program simply grabs the first line with any text instead.
 
 	Parameters:
-		soup (BeautifulSoup): HTML parser.
+		soup: HTML parser BeautifulSoup object.
 
 	Returns:
 		results (List): List of strings found in above order.
@@ -99,11 +101,6 @@ def scrape(soup):
 
 	email_address = re.search(r'[\w.-]+@[\w.-]+', text)
 	append_match(email_address, results)
-
-	print('Searching for zip code.')
-
-	zip_code = re.search(r'\d{5}', text)
-	append_match(zip_code, results)
 
 	print('Finished scraping page.\n')
 
