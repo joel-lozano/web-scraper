@@ -386,11 +386,12 @@ if __name__ == '__main__':
 
 	print('Scrape complete!')
 
-	connection.commit()
-	connection.close()
-
 	try:
 		send_email(export_email_address, export_email_string)
 
 	except:
 		print("mail.send() failed. Check destination email address and try again.")
+		sys.exit(1)
+
+	connection.commit()
+	connection.close()
