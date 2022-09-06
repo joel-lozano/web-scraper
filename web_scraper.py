@@ -1,23 +1,3 @@
-"""Contractor web scraper script.
-
-This program automates web searches and pulls contact information from
-service providers' webpages. Results from the scrape will be sent to the
-email address provided on the command line. Uses Microsoft Azure Bing Web
-Search API for searches, regex for webpage scrapes, and sqlite3 for storing
-records.
-
-Arguments:
-	Flag: Changes recency of search results.
-		Possible values:
-			-a: Top results of all time.
-			-w:	Top results from the last week.
-
-	Email address: Destination address to send results to.
-
-Example:
-	$ python3 web_scraper.py -a
-
-"""
 import re
 import sys
 import time
