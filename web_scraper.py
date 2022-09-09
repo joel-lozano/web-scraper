@@ -1,5 +1,6 @@
 import re
 import sys
+import json
 import time
 import signal
 import sqlite3
@@ -21,7 +22,7 @@ def handler(signum, frame):
 
 	raise Exception()
 
-def bing_web_search(query, freshResults):
+def bing_web_search(query, fresh_results, client_id):
 	"""
 	Searches for a query online using Bing Web Search API.
 
@@ -35,16 +36,25 @@ def bing_web_search(query, freshResults):
 	search_url = 'https://api.bing.microsoft.com/v7.0/search'
 
 	h = {'Ocp-Apim-Subscription-Key': sub_key}
+	if client_id != '':
+		print('Client id: ' + client_id)
+		h['x-msedge-clientid'] = client_id
+
 	p = {
 		'q': query,
 		'mkt': 'en-US',
 		'setLang': 'en-US'
 	}
-
-	if freshResults:
+	if fresh_results:
 		p['freshness'] = 'week'
 
 	response = requests.get(search_url, headers=h, params=p)
+
+	if 'x-msedge-clientid' in response.headers:
+		with open('client_id.txt', 'w') as id_file:
+			json.dump(response.headers['x-msedge-clientid'], id_file)
+			print('New client ID registered: ' + response.headers['x-msedge-clientid'])
+
 	response.raise_for_status()
 	return response.json()
 
@@ -256,6 +266,8 @@ if __name__ == '__main__':
 	connection = sqlite3.connect('records.db')
 	cursor = initialize_cursor(connection)
 
+	client_id_file = open('client_id.txt', 'r')
+
 	print('Begin the scrape!\n')
 
 	# Search on Bing -- queries are customized for optimal results
@@ -272,13 +284,20 @@ if __name__ == '__main__':
 			else:
 				search_query += ' contractor"'
 
-			recentResults = False
+			recent_results = False
 
 			if argFlag == '-w':
-				recentResults = True
+				recent_results = True
 
 			try:
-				search_results = bing_web_search(search_query, recentResults)
+				id = json.load(client_id_file)
+
+			except json.JSONDecodeError:
+				print('No client ID found.')
+				id = ''
+
+			try:
+				search_results = bing_web_search(search_query, recent_results, id)
 
 			except:
 				print('API key rejected. Check your Microsoft Azure subscription and try again.')
@@ -351,7 +370,7 @@ if __name__ == '__main__':
 					print('URL: ' + url + '\n')
 					continue
 
-				insert_value(cursor, homogenized_number)
+				# insert_value(cursor, homogenized_number).
 
 				company_name = scrape_results[0]
 				email_address = scrape_results[2]
@@ -361,6 +380,8 @@ if __name__ == '__main__':
 									   'URL: ' + url + '<br><br>'
 
 	print('Scrape complete!')
+
+	client_id_file.close()
 
 	try:
 		send_email(export_email_address, export_email_string)
