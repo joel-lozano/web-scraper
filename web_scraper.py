@@ -248,9 +248,9 @@ if __name__ == '__main__':
 		'testing abatement',
 		'remodeling company',
 		'remodeling contractor',
-		'deck contractor',
 		'deck company',
-		'home builds'
+		'deck contractor',
+		'home builder company'
 	]
 	blacklist = [
 		'www.truteam.com',
@@ -352,7 +352,7 @@ if __name__ == '__main__':
 					print('URL: ' + url + '\n')
 					continue
 
-				insert_value(cursor, homogenized_number)
+				# insert_value(cursor, homogenized_number)
 
 				company_name = scrape_results[0]
 				email_address = scrape_results[2]
