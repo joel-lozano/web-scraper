@@ -352,7 +352,7 @@ if __name__ == '__main__':
 					print('URL: ' + url + '\n')
 					continue
 
-				# insert_value(cursor, homogenized_number)
+				insert_value(cursor, homogenized_number)
 
 				company_name = scrape_results[0]
 				email_address = scrape_results[2]
