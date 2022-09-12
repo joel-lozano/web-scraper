@@ -1,7 +1,7 @@
 import re
 import sys
-import json
 import time
+import json
 import signal
 import sqlite3
 import requests
@@ -22,38 +22,34 @@ def handler(signum, frame):
 
 	raise Exception()
 
-def bing_web_search(query, fresh_results, client_id):
+def bing_web_search(query, fresh_results):
 	"""
 	Searches for a query online using Bing Web Search API.
 
 	Parameters:
 		query (string): Requested search term.
-		freshResults (Bool): Flag determining recency of search results.
-
+		fresh_results (Bool): Flag determining recency of search results.
 	"""
 
 	sub_key = '01f95d0d6cc2463c81afbff36bc09c24'
+	client_id = '1E841950735F610400240B4C725C6037'
 	search_url = 'https://api.bing.microsoft.com/v7.0/search'
 
-	h = {'Ocp-Apim-Subscription-Key': sub_key}
-	if client_id != '':
-		print('Client id: ' + client_id)
-		h['x-msedge-clientid'] = client_id
+	h = {
+		'X-MSEdge-ClientID': client_id,
+		'Ocp-Apim-Subscription-Key': sub_key
+	}
 
 	p = {
 		'q': query,
 		'mkt': 'en-US',
 		'setLang': 'en-US'
 	}
+
 	if fresh_results:
 		p['freshness'] = 'week'
 
 	response = requests.get(search_url, headers=h, params=p)
-
-	if 'x-msedge-clientid' in response.headers:
-		with open('client_id.txt', 'w') as id_file:
-			json.dump(response.headers['x-msedge-clientid'], id_file)
-			print('New client ID registered: ' + response.headers['x-msedge-clientid'])
 
 	response.raise_for_status()
 	return response.json()
@@ -71,7 +67,6 @@ def scrape(soup):
 
 	Returns:
 		results (List): List of strings found in above order.
-
 	"""
 
 	text = soup.get_text()
@@ -242,15 +237,20 @@ if __name__ == '__main__':
 		'wordpress.com'
 	]
 	search_terms = [
-		'fireplace',
-		'masonry',
-		'insulation',
-		'moving hauling',
-		'pest control',
-		'roofing',
-		'gutter',
-		'solar',
-		'testing abatement'
+		'fireplace contractor',
+		'masonry contractor',
+		'insulation contractor',
+		'moving hauling company',
+		'pest control contractor',
+		'roofing contractor',
+		'gutter contractor',
+		'solar contractor',
+		'testing abatement',
+		'remodeling company',
+		'remodeling contractor',
+		'deck contractor',
+		'deck company',
+		'home builds'
 	]
 	blacklist = [
 		'www.truteam.com',
@@ -266,23 +266,12 @@ if __name__ == '__main__':
 	connection = sqlite3.connect('records.db')
 	cursor = initialize_cursor(connection)
 
-	client_id_file = open('client_id.txt', 'r')
-
 	print('Begin the scrape!\n')
 
 	# Search on Bing -- queries are customized for optimal results
 	for website in search_websites:
 		for term in search_terms:
-			search_query = website + ' + "' + term
-
-			if term == 'moving hauling':
-				search_query += ' company"'
-
-			elif term == 'testing abatement':
-				search_query += '"'
-
-			else:
-				search_query += ' contractor"'
+			search_query = website + ' + "' + term + '"'
 
 			recent_results = False
 
@@ -290,14 +279,7 @@ if __name__ == '__main__':
 				recent_results = True
 
 			try:
-				id = json.load(client_id_file)
-
-			except json.JSONDecodeError:
-				print('No client ID found.')
-				id = ''
-
-			try:
-				search_results = bing_web_search(search_query, recent_results, id)
+				search_results = bing_web_search(search_query, recent_results)
 
 			except:
 				print('API key rejected. Check your Microsoft Azure subscription and try again.')
@@ -370,18 +352,17 @@ if __name__ == '__main__':
 					print('URL: ' + url + '\n')
 					continue
 
-				# insert_value(cursor, homogenized_number).
+				insert_value(cursor, homogenized_number)
 
 				company_name = scrape_results[0]
 				email_address = scrape_results[2]
 				export_email_string += phone_number + '<br>' + \
+									   'Search Term: ' + term.capitalize() + '<br>' + \
 									   'Possible Company Name: ' + company_name + '<br>' + \
 									   'Email Address: ' + email_address + '<br>' + \
 									   'URL: ' + url + '<br><br>'
 
 	print('Scrape complete!')
-
-	client_id_file.close()
 
 	try:
 		send_email(export_email_address, export_email_string)
