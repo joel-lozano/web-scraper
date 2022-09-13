@@ -22,22 +22,21 @@ def handler(signum, frame):
 
 	raise Exception()
 
-def bing_web_search(query, fresh_results):
+def bing_web_search(query, param, fresh_results):
 	"""
 	Searches for a query online using Bing Web Search API.
 
 	Parameters:
 		query (string): Requested search term.
+		param (Dict): Contains relevant fields for Bing search.
 		fresh_results (Bool): Flag determining recency of search results.
 	"""
 
-	sub_key = '01f95d0d6cc2463c81afbff36bc09c24'
-	client_id = '1E841950735F610400240B4C725C6037'
 	search_url = 'https://api.bing.microsoft.com/v7.0/search'
 
 	h = {
-		'X-MSEdge-ClientID': client_id,
-		'Ocp-Apim-Subscription-Key': sub_key
+		'X-MSEdge-ClientID': param['client_id'],
+		'Ocp-Apim-Subscription-Key': param['sub_key']
 	}
 
 	p = {
@@ -124,21 +123,24 @@ def is_1800_number(number):
 
 	return False
 
-def send_email(address, msg):
+def send_email(param, addr, msg):
 	"""
 	Sends email using quick-mailer package.
 
 	Parameters:
-		address (string): Email address to send to.
+		param (Dict): Contains relevant account info.
+		addr (string): Destination email address.
 		msg (string): Email body contents.
 	"""
 
-	mail = Mailer(email='lozano.joel.a@gmail.com',
-			  password='balrqolassvrzrel')
+	mail = Mailer(email=param['sender_address'],
+			  	  password=param['app_password']
+				  )
 
-	mail.send(receiver=address,
-		  subject='Scrape Results ' + str(date.today()),
-		  message=msg)
+	mail.send(receiver=addr,
+			  subject='Scrape Results ' + str(date.today()),
+			  message=msg
+			  )
 
 def homogenize(number):
 	"""
@@ -228,36 +230,9 @@ if __name__ == '__main__':
 			  'Check destination address and try again.')
 		sys.exit(1)
 
-	search_websites = [
-		'wix.com',
-		'jimdo.com',
-		'godaddy.com',
-		'squarespace.com',
-		'zyro.com',
-		'wordpress.com'
-	]
-	search_terms = [
-		'fireplace contractor',
-		'masonry contractor',
-		'insulation contractor',
-		'moving hauling company',
-		'pest control contractor',
-		'roofing contractor',
-		'gutter contractor',
-		'solar contractor',
-		'testing abatement',
-		'remodeling company',
-		'remodeling contractor',
-		'deck company',
-		'deck contractor',
-		'home builder company'
-	]
-	blacklist = [
-		'www.truteam.com',
-		'www.houzz.com',
-		'www.yellowpages.com',
-		'nibbler.insites.com'
-	]
+	with open('scrape_settings.json', 'r') as settings_file:
+		settings = json.load(settings_file)
+
 	export_email_string = ''
 
 	# Register signal function handler for timing out webpage scrapes
@@ -269,8 +244,8 @@ if __name__ == '__main__':
 	print('Begin the scrape!\n')
 
 	# Search on Bing -- queries are customized for optimal results
-	for website in search_websites:
-		for term in search_terms:
+	for term in settings['search_terms']:
+		for website in settings['search_websites']:
 			search_query = website + ' + "' + term + '"'
 
 			recent_results = False
@@ -279,7 +254,10 @@ if __name__ == '__main__':
 				recent_results = True
 
 			try:
-				search_results = bing_web_search(search_query, recent_results)
+				search_results = bing_web_search(search_query,
+												settings['search_parameters'],
+												recent_results
+												)
 
 			except:
 				print('API key rejected. Check your Microsoft Azure subscription and try again.')
@@ -298,7 +276,7 @@ if __name__ == '__main__':
 
 				# Pre-scrape url checking. If the url is in the blacklist
 				# or it looks like a directory web listing, skip it
-				if urlparse(url).hostname in blacklist:
+				if urlparse(url).hostname in settings['blacklist']:
 					print('Found hostname in blacklist, skipping website.')
 					print('URL: ' + url + '\n')
 					continue
@@ -365,7 +343,7 @@ if __name__ == '__main__':
 	print('Scrape complete!')
 
 	try:
-		send_email(export_email_address, export_email_string)
+		send_email(settings['email_parameters'], export_email_address, export_email_string)
 
 	except:
 		print("mail.send() failed. Check destination email address and try again.")
