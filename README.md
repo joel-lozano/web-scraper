@@ -15,7 +15,7 @@ are sent to the email address provided on the command line.
 		Flag: Changes recency of search results.
 			Possible values:
 				-a: Top results of all time.
-				-w:	Top results from the last week.
+				-w: Top results from the last week.
 
 		Email address: Destination address for sending results.
 
