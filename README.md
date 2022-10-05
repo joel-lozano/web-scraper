@@ -19,5 +19,5 @@ are sent to the email address provided on the command line.
 
 	Email address: Destination address for sending results.
 
-### Example:
+### Usage:
 	$ python3 web_scraper.py -a address@gmail.com
