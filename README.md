@@ -11,13 +11,13 @@ construction services (wix.com, jimdo.com, godaddy.com,
 etc.) to find independent business websites. Scrape results
 are sent to the email address provided on the command line.
 
-Arguments:
-	Flag: Changes recency of search results.
-		Possible values:
-			-a: Top results of all time.
-			-w:	Top results from the last week.
+	Arguments:
+		Flag: Changes recency of search results.
+			Possible values:
+				-a: Top results of all time.
+				-w:	Top results from the last week.
 
-	Email address: Destination address for sending results.
+		Email address: Destination address for sending results.
 
-Example:
-	$ python3 web_scraper.py -a address@gmail.com
+	Example:
+		$ python3 web_scraper.py -a address@gmail.com
